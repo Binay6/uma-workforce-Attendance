@@ -1,0 +1,54 @@
+/**
+ * FILE GUIDE: Registration, login and session profile endpoints. Password hashes are never returned.
+ * Self-registration cannot select privileged roles or bypass admin approval.
+ */
+
+import bcrypt from 'bcryptjs';
+import { User } from '../models.js';
+import { fail, publicUser, tokenFor } from '../security.js';
+import { trim, validPassword } from '../utils/input.js';
+import { canMonitorLocations } from '../config.js';
+
+/** Register only a pending employee. Do not mass-assign role/status from input. */
+export const register = async (req, res) => {
+  const employeeId = trim(req.body.employeeId, 40).toUpperCase();
+  const name = trim(req.body.name);
+  const password = req.body.password;
+  const minimum = process.env.NODE_ENV === 'production' ? 12 : 8;
+  if (!employeeId || !name || !validPassword(password, minimum)) {
+    fail(
+      400,
+      `Name, ID and a password of at least ${minimum} characters and at most 72 UTF-8 bytes are required.`,
+    );
+  }
+  await User.create({ employeeId, name, passwordHash: await bcrypt.hash(password, 12) });
+  res.status(201).json({ message: 'Registration submitted. Admin approval is required.' });
+};
+
+/** Authenticate credentials before reporting account status. */
+export const login = async (req, res) => {
+  const employeeId = trim(req.body.employeeId, 40).toUpperCase();
+  const password = req.body.password;
+  if (
+    !employeeId ||
+    typeof password !== 'string' ||
+    !password ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    fail(401, 'Invalid employee ID or password.');
+  }
+  const user = await User.findOne({ employeeId }).select('+passwordHash');
+  if (!user || !(await bcrypt.compare(password, user.passwordHash)))
+    fail(401, 'Invalid employee ID or password.');
+  if (user.status !== 'active') fail(403, 'Account awaits approval or is disabled.');
+  res.set('Cache-Control', 'no-store').json({ token: tokenFor(user), user: publicUser(user) });
+};
+
+/** Capabilities are a UI hint; the corresponding API enforces them separately. */
+export const getCurrentUser = async (req, res) => {
+  const user = await req.user.populate('store shift');
+  res.set('Cache-Control', 'no-store').json({
+    ...publicUser(user),
+    capabilities: { monitorLocations: canMonitorLocations(user.role) },
+  });
+};

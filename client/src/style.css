@@ -1,0 +1,1009 @@
+/* Global design tokens and responsive rules shared across all roles.
+ * Keep shared layout selectors here; calendar-specific styles are grouped near the end.
+ */
+
+:root {
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #17352e;
+  background: #f3f6f4;
+  font-synthesis: none;
+  --green: #12694e;
+  --dark: #14392f;
+  --line: #dce6e0;
+  --muted: #64766e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-weight: 650;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #67ae94;
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #cddbd3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #17352e;
+  min-width: 0;
+}
+
+textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #39574d;
+}
+
+form {
+  display: grid;
+  gap: 16px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+
+h2 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+
+h3 {
+  font-size: 17px;
+}
+
+p {
+  line-height: 1.55;
+}
+
+.muted,
+.panelhead p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.8px;
+  color: #678277;
+}
+
+.primary {
+  background: var(--green);
+  color: white;
+}
+
+.secondary,
+.small {
+  background: #edf5f0;
+  border: 1px solid #d5e5da;
+  color: #1e5e46;
+}
+
+.small {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.link {
+  background: none;
+  color: var(--green);
+  padding: 0;
+  text-align: left;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  background: #d9f1df;
+  color: #144c38;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 25px;
+  font-weight: 850;
+  flex: none;
+}
+
+.login {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1400px;
+  margin: auto;
+}
+
+.brandhero {
+  background: var(--dark);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: clamp(30px, 7vw, 110px);
+  position: relative;
+}
+
+.brandhero .eyebrow {
+  color: #a5cbb8;
+}
+
+.brandhero h1 {
+  font-size: clamp(42px, 6vw, 84px);
+  line-height: 1.04;
+  letter-spacing: -3px;
+}
+
+.brandhero > p:not(.eyebrow) {
+  color: #c8e2d4;
+  max-width: 350px;
+}
+
+.herofoot {
+  position: absolute;
+  bottom: 32px;
+  color: #a8cbb7;
+  font-size: 13px;
+}
+
+.loginform {
+  max-width: 420px;
+  width: 100%;
+  margin: auto;
+  padding: 32px;
+  display: grid;
+  gap: 18px;
+}
+
+.loginform h2 {
+  font-size: 32px;
+}
+
+.loginerror {
+  padding: 12px;
+  text-align: center;
+  background: #fce8e6;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+aside {
+  background: var(--dark);
+  color: #e4f0e9;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 16px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand,
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand strong,
+.account strong {
+  font-size: 14px;
+}
+
+.brand small,
+.account small {
+  display: block;
+  color: #abc3b7;
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.navlabel {
+  font-size: 10px;
+  color: #9bb9a9;
+  letter-spacing: 1.4px;
+  margin-top: 16px;
+}
+
+nav {
+  display: grid;
+  gap: 6px;
+}
+
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  color: #d1e4da;
+  font-size: 14px;
+}
+
+nav button span {
+  font-size: 18px;
+  width: 20px;
+  text-align: center;
+}
+
+nav button.selected {
+  background: #2b5b49;
+  color: white;
+}
+
+nav button:hover {
+  background: #285141;
+}
+
+.account {
+  margin-top: auto;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #315c4b;
+}
+
+.logout {
+  background: #2a4b40;
+  color: white;
+}
+
+main {
+  padding: 30px clamp(16px, 3vw, 40px);
+  max-width: 1500px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topbar,
+.panelhead,
+.tracking,
+.welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.topbar .eyebrow {
+  margin-bottom: 4px;
+}
+
+.date {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.welcome {
+  padding: 25px;
+  background: #e2eee5;
+  border: 1px solid #cfe2d4;
+  border-radius: 14px;
+}
+
+.welcome h2 {
+  font-size: 27px;
+  margin: 5px 0;
+}
+
+.welcome p {
+  color: #536f60;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.stat,
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.stat {
+  display: grid;
+  gap: 12px;
+}
+
+.stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stat strong {
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.panelhead p {
+  margin-top: 5px;
+}
+
+.tracking {
+  border: 1px solid #d5e5d9;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: white;
+}
+
+.tracking strong {
+  font-size: 13px;
+}
+
+.tracking small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 99px;
+  padding: 5px 9px;
+  background: #e9efeb;
+  color: #466154;
+  font-weight: 650;
+  font-size: 11px;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.badge.active,
+.badge.approved,
+.badge.present,
+.badge.Checked-in {
+  background: #d9f1df;
+  color: #1d6b3d;
+}
+
+.badge.pending,
+.badge.late,
+.badge.half-day,
+.badge.On-break {
+  background: #fff1d2;
+  color: #905b16;
+}
+
+.badge.rejected,
+.badge.disabled,
+.badge.absent {
+  background: #fce7e4;
+  color: #a33932;
+}
+
+.actions,
+.formrow,
+.weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+
+.formrow label {
+  flex: 1;
+  min-width: 135px;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.notice.success {
+  background: #e7f4e9;
+  color: #1a623a;
+}
+
+.notice.error {
+  background: #fff0ed;
+  color: #9d3429;
+}
+
+.empty {
+  padding: 25px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.tablewrap {
+  overflow: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  background: #f4f7f5;
+}
+
+td,
+th {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e4ebe6;
+  vertical-align: middle;
+}
+
+td {
+  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--green);
+}
+
+.editor {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7faf8;
+}
+
+.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.check input {
+  width: auto;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(100px, 170px) 1fr;
+  gap: 12px;
+  font-size: 14px;
+  margin: 0;
+}
+
+.detail dt {
+  color: var(--muted);
+}
+
+.detail dd {
+  margin: 0;
+}
+
+.cameraarea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cameraarea video,
+.selfie,
+.evidence img {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #e7eee9;
+}
+
+.filelabel {
+  max-width: 300px;
+}
+
+.evidence {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+footer {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: auto;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+}
+
+@media (max-width: 780px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+  .brandhero {
+    padding: 32px;
+    min-height: 225px;
+  }
+  .brandhero h1 {
+    font-size: 40px;
+    letter-spacing: -1px;
+  }
+  .herofoot {
+    display: none;
+  }
+  .loginform {
+    padding: 24px;
+  }
+  .shell {
+    grid-template-columns: 1fr;
+  }
+  aside {
+    position: static;
+    height: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+  .navlabel {
+    display: none;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+    gap: 5px;
+  }
+  nav button {
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+  .account {
+    margin-top: 0;
+  }
+  .logout {
+    align-self: flex-start;
+    padding: 8px 14px;
+  }
+  main {
+    padding: 16px;
+    gap: 14px;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .stat {
+    padding: 15px;
+  }
+  .stat strong {
+    font-size: 18px;
+  }
+  .topbar h1 {
+    font-size: 26px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: background 0.15s;
+  }
+}
+
+/* Monthly calendar: status colours are supplementary; every date also has a text label. */
+
+.calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-toolbar h3 {
+  flex: 1;
+  text-align: center;
+  min-width: 100px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.calendar-weekday {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 5px 0;
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  min-height: 80px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid rgba(23, 53, 46, 0.12);
+}
+
+.calendar-day span {
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.calendar-day[aria-pressed='true'] {
+  outline: 2px solid var(--dark);
+  outline-offset: -2px;
+}
+
+.calendar-present {
+  background: #d9f1df;
+  color: #16562e;
+}
+
+.calendar-absent,
+.calendar-missing {
+  background: #fce7e4;
+  color: #8f2924;
+}
+
+.calendar-leave {
+  background: #dbeafe;
+  color: #1e478d;
+}
+
+.calendar-holiday {
+  background: #ede3ff;
+  color: #56349a;
+}
+
+.calendar-late,
+.calendar-half-day {
+  background: #fff1d2;
+  color: #814b09;
+}
+
+.calendar-week-off {
+  background: #e2e8f0;
+  color: #374151;
+}
+
+.calendar-pending,
+.calendar-future,
+.calendar-unknown {
+  background: #f1f5f3;
+  color: #52645a;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.calendar-legend span {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* Layout safety: allow grid and flex children to shrink instead of widening the entire page. */
+
+.shell > *,
+main > *,
+.panel > *,
+.stat,
+.formrow > *,
+.detail > *,
+.editor,
+.actions > *,
+.brandhero {
+  min-width: 0;
+}
+
+.stat strong,
+.detail dd,
+.account,
+.panelhead,
+.notice,
+.welcome {
+  overflow-wrap: anywhere;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+.tablewrap {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 780px) {
+  /* Keep navigation inside its own panel, using multiple rows instead of a horizontally scrolling page. */
+  .shell,
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside {
+    min-width: 0;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+  nav button {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 9px;
+  }
+  .loginform {
+    width: 100%;
+    min-width: 0;
+  }
+  .formrow {
+    align-items: stretch;
+  }
+  .formrow label {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .check input {
+    min-height: auto;
+  }
+  .actions {
+    align-items: stretch;
+  }
+  .cameraarea video,
+  .cameraarea .selfie,
+  .evidence img {
+    width: min(100%, 320px);
+  }
+  .evidence {
+    flex-wrap: wrap;
+  }
+  /* Convert the shared desktop tables to labelled cards, preserving semantic roles in JSX. */
+  .tablewrap table,
+  .tablewrap tbody {
+    display: block;
+    width: 100%;
+  }
+  .tablewrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tablewrap tbody tr {
+    display: grid;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+  }
+  .tablewrap td {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    max-width: none;
+    padding: 9px 0;
+    overflow-wrap: anywhere;
+  }
+  .tablewrap td::before {
+    content: attr(data-label);
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .tablewrap td:last-child {
+    border-bottom: 0;
+  }
+  .tablewrap td .actions {
+    align-items: flex-start;
+  }
+  .calendar-day {
+    min-height: 54px;
+    padding: 4px;
+    align-items: center;
+    justify-content: center;
+  }
+  .calendar-day span {
+    font-size: 9px;
+    text-align: center;
+    line-height: 1.15;
+  }
+}
+
+@media (max-width: 400px) {
+  main {
+    padding: 10px;
+  }
+  .panel {
+    padding: 10px;
+  }
+  .brandhero {
+    padding: 24px;
+  }
+  .brandhero h1 {
+    font-size: 32px;
+  }
+  .loginform {
+    padding: 16px;
+  }
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .formrow label {
+    flex-basis: 100%;
+  }
+  .calendar-grid {
+    gap: 3px;
+  }
+  .calendar-day {
+    padding: 2px;
+  }
+  .calendar-weekday {
+    font-size: 10px;
+  }
+  .calendar-day span {
+    font-size: 8px;
+  }
+}
+
+/* Long user names and labels must wrap rather than stretch a mobile grid. */
+@media (max-width: 780px) {
+  .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .brand > div,
+  .account > div {
+    min-width: 0;
+  }
+  .detail {
+    grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  }
+  .tablewrap td > * {
+    min-width: 0;
+  }
+  .calendar-toolbar button {
+    min-width: 44px;
+  }
+}
+
+/* Quarter controls and totals wrap on narrow phones without changing the attendance grid. */
+.calendar-periods label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.calendar-periods select {
+  width: 100%;
+}
+.calendar-summary {
+  margin: 14px 0;
+}
+.calendar-summary h4 {
+  margin: 0 0 8px;
+}
+.calendar-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+}
+.calendar-totals > div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.calendar-totals strong {
+  font-size: 20px;
+}
+.calendar-totals span {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

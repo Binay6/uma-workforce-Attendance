@@ -1,0 +1,23 @@
+{
+  "name": "uma-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/index.js",
+    "start": "node --env-file=.env src/index.js",
+    "seed": "node --env-file=.env src/seed.js",
+    "test": "node --test test/*.test.js",
+    "test:integration": "node --test integration/*.test.js",
+    "bootstrap:admin": "node --env-file=.env src/scripts/bootstrapAdmin.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.0",
+    "sharp": "^0.34.3"
+  }
+}
