@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://uma-workforce-attendance.onrender.com"
+      "destination": "https://uma-workforce-attendance.onrender.com/api/:path*"
     }
   ]
 }
