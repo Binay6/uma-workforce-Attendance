@@ -69,13 +69,13 @@ export function distanceMeters(lat1, lng1, lat2, lng2) {
   return 6371000 * 2 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, h))));
 }
 
-export function findStore(stores, lat, lng) {
+/** Find the nearest eligible store, even when it is outside the permitted radius. */
+export function findNearestStore(stores, lat, lng) {
   if (!coordinates(lat, lng)) return null;
   return (
     stores
       .filter((store) => store.active !== false && coordinates(store.lat, store.lng))
       .map((store) => ({ store, distance: distanceMeters(lat, lng, store.lat, store.lng) }))
-      .filter((match) => match.distance <= RADIUS)
       // Compare the unrounded distance. A stable code/ID tie-break prevents an
       // arbitrary store choice if two configured locations are exactly equal.
       .sort(
@@ -86,6 +86,12 @@ export function findStore(stores, lat, lng) {
           ),
       )[0] ?? null
   );
+}
+
+/** Attendance remains restricted to the existing 100 m radius. */
+export function findStore(stores, lat, lng) {
+  const nearest = findNearestStore(stores, lat, lng);
+  return nearest && nearest.distance <= RADIUS ? nearest : null;
 }
 
 export function validClock(value) {
