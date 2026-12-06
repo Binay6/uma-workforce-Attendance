@@ -11,6 +11,8 @@ import {
   coordinates,
   distanceMeters,
   findStore,
+  findNearestStore,
+  RADIUS,
   shiftActive,
   canStartBreak,
   csvCell,
@@ -68,3 +70,33 @@ test('worked minutes subtract breaks', () =>
     }),
     105,
   ));
+
+test('diagnostics can identify a store beyond the geofence without accepting it', () => {
+  const store = { code: 'S1', lat: 22, lng: 88, active: true };
+  const nearest = findNearestStore([store], 22.002, 88);
+  assert.equal(nearest.store, store);
+  assert.ok(nearest.distance > RADIUS);
+  assert.equal(findStore([store], 22.002, 88), null);
+});
+
+test('nearest diagnostics ignore disabled and invalid stores', () => {
+  const stores = [
+    { code: 'OFF', lat: 22, lng: 88, active: false },
+    { code: 'BAD', lat: '22', lng: 88, active: true },
+  ];
+  assert.equal(findNearestStore(stores, 22, 88), null);
+  assert.equal(findStore(stores, 22, 88), null);
+  assert.equal(findNearestStore([], 22, 88), null);
+});
+
+test('identical coordinates remain eligible at zero distance', () => {
+  const store = { code: 'S1', lat: 22, lng: 88, active: true };
+  assert.equal(findStore([store], 22, 88).distance, 0);
+});
+
+test('geofence boundary remains inclusive without rounding', () => {
+  const store = { code: 'S1', lat: 0, lng: 0 };
+  const delta = (RADIUS / 6371000) * (180 / Math.PI);
+  assert.ok(findStore([store], delta * (1 - 1e-8), 0));
+  assert.equal(findStore([store], delta * (1 + 1e-8), 0), null);
+});
