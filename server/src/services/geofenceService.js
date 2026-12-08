@@ -16,7 +16,7 @@ export async function geo(body) {
     typeof accuracy !== 'number' ||
     !Number.isFinite(accuracy) ||
     accuracy < 0 ||
-    accuracy > 100
+    accuracy > 160
   )
     fail(400, 'Get a fresh GPS fix with accuracy within 100 m.');
   const nearest = findStore(await Store.find({ active: true }), lat, lng);
