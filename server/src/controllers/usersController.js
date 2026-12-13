@@ -37,6 +37,11 @@ export const updateUser = async (req, res) => {
     !['pending', 'active', 'disabled'].includes(status)
   )
     fail(400, 'Invalid role or status.');
+  // Pending registrations must use the shared decision endpoint, including admin decisions.
+  if (user.status === 'pending' && status !== 'pending')
+    fail(409, 'Use the registration approval action first.');
+  if (user.status !== 'pending' && status === 'pending')
+    fail(400, 'An existing account cannot return to registration review.');
   // Values supplied by the browser must be strings or null, not query objects.
   if (req.body.store !== undefined && store !== null) objectId(store, 'store');
   if (req.body.shift !== undefined && shift !== null) objectId(shift, 'shift');
@@ -73,4 +78,53 @@ export const updateUser = async (req, res) => {
       console.error('Location cleanup after account change failed.'),
     );
   res.json(publicUser(user));
+};
+
+/** Both staff roles can decide a pending registration; only its assigned manager can decide it.
+ * The conditional write and version increment prevent concurrent decisions or stale admin edits.
+ * A rejection disables the account, without deleting its audit history.
+ */
+export const decideRegistration = async (req, res) => {
+  const id = objectId(req.params.id, 'employee');
+  const { decision } = req.body;
+  if (!['approve', 'reject'].includes(decision)) fail(400, 'Choose approve or reject.');
+  const filter = { _id: id, role: 'employee', status: 'pending' };
+  if (req.user.role === 'manager') {
+    if (!req.user.store) fail(403, 'No assigned store.');
+    filter.store = req.user.store;
+  } else if (req.user.role !== 'admin') {
+    fail(403, 'You do not have permission.');
+  }
+  const pending = await User.findOne(filter);
+  if (!pending) fail(409, 'Registration is no longer pending or is outside your store.');
+  // Recheck the exact account version/store at the final write, not just on the read.
+  filter.__v = pending.__v;
+  filter.store = pending.store ?? null;
+  const at = new Date();
+  const set = {
+    status: decision === 'approve' ? 'active' : 'disabled',
+    registrationReviewedBy: req.user._id,
+    registrationReviewedAt: at,
+  };
+  if (decision === 'approve') {
+    if (!pending.store || !(await Store.exists({ _id: pending.store, active: true })))
+      fail(400, 'Assign an active store before approving.');
+    // Until the common-shift migration is complete, require one unambiguous 10 AM shift.
+    // Never invent a normal shift end or silently choose between competing shifts.
+    const candidates = await Shift.find({ start: '10:00', end: { $gt: '10:00' } }).limit(2);
+    if (candidates.length !== 1)
+      fail(409, 'Admin must configure one 10:00 AM common shift before approval.');
+    set.shift = candidates[0]._id;
+    set.maxBreaks = 2;
+    set.weekOffs = [];
+  }
+  const updated = await User.findOneAndUpdate(filter, {
+    $set: set,
+    $inc: { __v: 1 },
+    $push: { employeeHistory: {
+      by: req.user._id, at, action: 'registration-' + decision, fields: ['status']
+    } },
+  }, { new: true, runValidators: true });
+  if (!updated) fail(409, 'Registration changed or was already decided. Refresh the list.');
+  res.json(publicUser(updated));
 };
