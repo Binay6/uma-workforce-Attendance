@@ -7,7 +7,7 @@ import { useLoad } from '../hooks/useLoad.js';
 
 export function Schedule({ call, me }) {
   const [month, setMonth] = useState(today().slice(0, 7));
-  const r = useLoad(call, month ? '/calendar?month=' + encodeURIComponent(month) : null);
+  const r = useLoad(call, month ? '/attendance/calendar?month=' + encodeURIComponent(month) : null);
   const labels = { present:'Present', late:'Late', 'half-day':'Half-day', 'week-off':'Week-off', leave:'Leave',
     holiday:'Holiday', pending:'Today / pending', future:'Scheduled work', unknown:'Not applicable' };
   const rows = Array.isArray(r.data) ? r.data.map(x => [
