@@ -4,7 +4,7 @@
  * competing requests. Check model/service rules before changing this file.
  */
 
-import { Attendance, Shift, Store, User } from '../models.js';
+import { Attendance, Store, User } from '../models.js';
 import {
   CLASSIFICATIONS,
   DAY_MS,
@@ -29,6 +29,7 @@ import {
   storeSnapshot,
 } from '../services/attendanceService.js';
 import { geo } from '../services/geofenceService.js';
+import { commonShift } from '../services/shiftService.js';
 import { closeOverdueAttendance } from '../services/autoCheckout.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
 import { objectId, trim } from '../utils/input.js';
@@ -56,8 +57,7 @@ export const checkIn = async (req, res) => {
     fail(409, 'You already checked in or have an open attendance record.');
   }
   // Read the assigned shift at check-in, then save a snapshot so later edits do not change history.
-  const shift = await Shift.findById(req.user.shift);
-  if (!shift) fail(400, 'Ask admin to assign a shift.');
+  const shift = await commonShift();
   // Reject out-of-range GPS before spending resources decoding the image.
   const match = await geo(req.body);
   const selfie = await compressSelfie(req.body.selfie);
@@ -235,7 +235,7 @@ export const createManualAttendance = async (req, res) => {
   ) {
     fail(409, 'These times overlap another attendance record. Resolve it first.');
   }
-  const shift = await Shift.findById(user.shift);
+  const shift = await commonShift();
   await Attendance.create({
     employee: user._id,
     day,
@@ -246,7 +246,7 @@ export const createManualAttendance = async (req, res) => {
     inStoreSnapshot: storeSnapshot(store),
     outStoreSnapshot: storeSnapshot(store),
     shiftSnapshot: shiftSnapshot(shift),
-    maxBreaks: user.maxBreaks ?? shift?.maxBreaks ?? 0,
+    maxBreaks: DAILY_BREAK_LIMIT,
     classification,
     active: false,
     source: 'manual',
