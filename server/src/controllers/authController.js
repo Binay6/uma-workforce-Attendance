@@ -4,9 +4,10 @@
  */
 
 import bcrypt from 'bcryptjs';
-import { User } from '../models.js';
+import { User, Store } from '../models.js';
 import { fail, publicUser, tokenFor } from '../security.js';
-import { trim, validPassword } from '../utils/input.js';
+import { employeeFields } from '../services/employeeFields.js';
+import { objectId, trim, validPassword } from '../utils/input.js';
 import { canMonitorLocations } from '../config.js';
 
 /** Register only a pending employee. Do not mass-assign role/status from input. */
@@ -21,8 +22,11 @@ export const register = async (req, res) => {
       `Name, ID and a password of at least ${minimum} characters and at most 72 UTF-8 bytes are required.`,
     );
   }
-  await User.create({ employeeId, name, passwordHash: await bcrypt.hash(password, 12) });
-  res.status(201).json({ message: 'Registration submitted. Admin approval is required.' });
+  const fields = employeeFields(req.body, true);
+  const store = objectId(req.body.store, 'store');
+  if (!(await Store.exists({ _id: store, active: true }))) fail(400, 'Choose an active store.');
+  await User.create({ ...fields, employeeId, name, store, leavingDate: null, passwordHash: await bcrypt.hash(password, 12) });
+  res.status(201).json({ message: 'Registration submitted. Your assigned manager or admin can approve it.' });
 };
 
 /** Authenticate credentials before reporting account status. */
@@ -48,7 +52,7 @@ export const login = async (req, res) => {
 export const getCurrentUser = async (req, res) => {
   const user = await req.user.populate('store shift');
   res.set('Cache-Control', 'no-store').json({
-    ...publicUser(user),
+    ...publicUser(user, true),
     capabilities: { monitorLocations: canMonitorLocations(user.role) },
   });
 };
