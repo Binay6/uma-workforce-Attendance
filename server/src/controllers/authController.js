@@ -9,6 +9,7 @@ import { fail, publicUser, tokenFor } from '../security.js';
 import { employeeFields } from '../services/employeeFields.js';
 import { objectId, trim, validPassword } from '../utils/input.js';
 import { canMonitorLocations } from '../config.js';
+import { commonShift } from '../services/shiftService.js';
 
 /** Register only a pending employee. Do not mass-assign role/status from input. */
 export const register = async (req, res) => {
@@ -50,9 +51,13 @@ export const login = async (req, res) => {
 
 /** Capabilities are a UI hint; the corresponding API enforces them separately. */
 export const getCurrentUser = async (req, res) => {
-  const user = await req.user.populate('store shift');
+  const user = await req.user.populate('store');
+  const shift = await commonShift(false);
   res.set('Cache-Control', 'no-store').json({
     ...publicUser(user, true),
+    shift,
+    maxBreaks: 2,
+    weekOffs: [],
     capabilities: { monitorLocations: canMonitorLocations(user.role) },
   });
 };
