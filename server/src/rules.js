@@ -6,7 +6,10 @@
 
 // Pure, dependency-free business rules. Both controllers and automated tests
 // use these functions; no database or browser state is required here.
-export const RADIUS = 100;
+export const RADIUS = 150;
+export const GPS_ACCURACY_LIMIT = 160;
+export const SHIFT_START = '10:00';
+export const DAILY_BREAK_LIMIT = 2;
 export const RETENTION_DAYS = 45;
 export const DAY_MS = 86400000;
 export const LOCATION_FRESH_MS = 120000;
@@ -161,4 +164,17 @@ export function workedMinutes(attendance) {
     0,
   );
   return Math.max(0, Math.round(elapsed - breaks));
+}
+
+/** Business-day cutoff is 23:59 IST, independent of server timezone. */
+export const dailyCutoff = day => new Date(`${day}T23:59:00+05:30`);
+/** Record late arrival independently of half-day decisions. */
+export function isLate(checkIn) {
+  if (!checkIn) return false;
+  const instant = new Date(checkIn);
+  return Number.isFinite(+instant) && instant > new Date(`${dayKey(instant)}T10:10:00+05:30`);
+}
+export function breakMinutes(breaks = []) {
+  return Math.max(0, Math.round(breaks.reduce((sum,b) =>
+    sum + (b.end ? (new Date(b.end)-new Date(b.start))/60000 : 0),0)));
 }

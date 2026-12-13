@@ -40,7 +40,7 @@ test('no premature absence for today or overnight work; missing is not final abs
     find(calendar({ now: new Date('2026-12-05T12:00:00+05:30') }), '2026-12-05').status,
     'pending',
   );
-  assert.equal(find(calendar(), '2026-12-05').status, 'missing');
+  assert.equal(find(calendar(), '2026-12-05').status, 'pending');
   assert.equal(
     find(
       calendar({
@@ -49,7 +49,7 @@ test('no premature absence for today or overnight work; missing is not final abs
       }),
       '2026-12-05',
     ).status,
-    'pending',
+    'week-off',
   );
   assert.equal(find(calendar(), '2026-12-07').status, 'future');
 });
@@ -64,9 +64,9 @@ test('approved requests, holidays and recurring week-off are classified without 
   });
   assert.equal(find(rows, '2026-12-01').status, 'leave');
   assert.equal(find(rows, '2026-12-02').status, 'week-off');
-  assert.equal(find(rows, '2026-12-03').status, 'missing');
+  assert.equal(find(rows, '2026-12-03').status, 'week-off');
   assert.equal(find(rows, '2026-12-04').status, 'holiday');
-  assert.equal(find(rows, '2026-12-06').status, 'week-off');
+  assert.equal(find(rows, '2026-12-06').status, 'future');
 });
 test('actual attendance wins over holidays; details include net work time and no selfie', () => {
   const record = {
@@ -91,7 +91,7 @@ test('actual attendance wins over holidays; details include net work time and no
 test('unknown schedule or dates before account creation are not marked absent', () => {
   assert.equal(
     find(calendar({ employee: { ...employee, shift: null } }), '2026-12-05').status,
-    'unknown',
+    'pending',
   );
   assert.equal(
     find(

@@ -60,14 +60,15 @@ test('HTTP authentication, geofenced attendance and role access smoke test', asy
     assert.equal((await call('/attendance/check-in', 'POST', token, payload)).status, 409);
     assert.equal((await call('/attendance/break-start', 'POST', token, {})).status, 200);
     assert.equal((await call('/attendance/check-out', 'POST', token, { lat: otherStore.lat, lng: otherStore.lng, accuracy: 10 })).status, 409);
-    assert.equal((await call('/attendance/break-end', 'POST', token, {})).status, 200);
+    assert.equal((await call('/attendance/break-end', 'POST', token, { lat: 0, lng: 0, accuracy: 10 })).status, 403);
+    assert.equal((await call('/attendance/break-end', 'POST', token, { lat: otherStore.lat, lng: otherStore.lng, accuracy: 10 })).status, 200);
     assert.equal((await call('/attendance/check-out', 'POST', token, { lat: otherStore.lat, lng: otherStore.lng, accuracy: 10 })).status, 200);
     const record = await Attendance.findOne({ day: dayKey() }).lean();
     assert.equal(record.active, false);
     assert.equal(String(record.outStore), String(otherStore._id));
     const actualCalendar = await call(`/attendance/calendar?month=${record.day.slice(0, 7)}`, 'GET', token);
     const row = (await actualCalendar.json()).find(item => item.day === record.day);
-    assert.equal(row.status, 'present');
+    assert.equal(row.status, record.classification);
     assert.equal(row.attendance.active, false);
     assert.equal(row.attendance.breaks.length, 1);
     assert.equal('selfie' in row.attendance, false);

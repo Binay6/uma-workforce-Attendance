@@ -33,21 +33,21 @@ export function summarizeDays(days, today) {
   const result = {
     elapsed: 0,
     attended: 0,
-    absent: 0,
-    missing: 0,
+    late: 0,
     leave: 0,
     holiday: 0,
     weekOff: 0,
     halfDay: 0,
     pending: 0,
   };
-  for (const { day, status } of days) {
+  for (const { day, status, late } of days) {
     if (day > today) continue;
     result.elapsed++;
+    if (late ?? status === 'late') result.late++;
     if (status === 'present' || status === 'late') result.attended++;
-    else if (status === 'week-off') result.weekOff++;
+    else if (['week-off', 'absent', 'missing'].includes(status)) result.weekOff++;
     else if (status === 'half-day') result.halfDay++;
-    else if (['absent', 'missing', 'leave', 'holiday'].includes(status)) result[status]++;
+    else if (['leave', 'holiday'].includes(status)) result[status]++;
     else result.pending++;
   }
   return result;

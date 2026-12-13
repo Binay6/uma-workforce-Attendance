@@ -4,7 +4,7 @@
  * boundaries here.
  */
 
-import { dayKey, validClock, validDate, workedMinutes } from '../rules.js';
+import { dayKey, validClock, validDate, workedMinutes, breakMinutes, dailyCutoff, isLate } from '../rules.js';
 
 /** Return all business-date strings in the requested month, without device timezone conversion. */
 export function monthDays(month) {
@@ -68,34 +68,34 @@ export function buildCalendar({
       (request) => request.status === 'approved' && request.from <= day && request.to >= day,
     );
     const leave = approved.some((request) => request.kind === 'leave');
-    const off =
-      approved.some((request) => request.kind === 'week-off') ||
-      (employee.weekOffs ?? []).includes(new Date(`${day}T00:00:00Z`).getUTCDay());
-    const end = shiftEnd(day, employee.shift);
-    const beforeAccount = employee.createdAt && day < dayKey(new Date(employee.createdAt));
-    // Precedence matters: real attendance must not disappear just because a holiday or leave overlaps it.
+    const joined = employee.joiningDate || (employee.createdAt ? dayKey(new Date(employee.createdAt)) : null);
+    const outsideEmployment = (joined && day < joined) || (employee.leavingDate && day > employee.leavingDate);
     let status;
-    if (record) status = record.classification;
-    else if (beforeAccount) status = 'unknown';
+    // Preserve historic stored absence for audit; project it as week-off in v1.3.
+    if (record) status = record.classification === 'absent' ? 'week-off' : record.classification;
+    else if (outsideEmployment || employee.status === 'pending' || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
     else if (leave) status = 'leave';
     else if (holiday) status = 'holiday';
-    else if (off) status = 'week-off';
+    else if (approved.some(request => request.kind === 'week-off')) status = 'week-off';
     else if (day > today) status = 'future';
-    else if (!end || employee.status !== 'active') status = 'unknown';
-    // Compare absolute instants so an overnight shift is never marked missing at midnight.
-    else if (now < end) status = 'pending';
-    else status = 'missing';
+    else if (now < dailyCutoff(day)) status = 'pending';
+    else status = 'week-off';
+    const late = !!record && status !== 'week-off' && (record.lateArrival ?? record.classification === 'late');
     // Do not expose selfie bytes, GPS coordinates or manager notes in the summary response.
     return {
       day,
       status,
+      late,
       holiday: holiday?.name ?? null,
       attendance: record
         ? {
             checkIn: record.checkIn,
             checkOut: record.checkOut ?? null,
             active: record.active,
-            breaks: (record.breaks ?? []).map(({ start, end }) => ({ start, end: end ?? null })),
+            checkoutType: record.checkoutType ?? (record.checkOut ? 'manual' : null),
+            needsReview: !!record.needsReview,
+            breaks: (record.breaks ?? []).map(({ start, end, autoClosed }) => ({ start, end: end ?? null, autoClosed: !!autoClosed })),
+            breakMinutes: breakMinutes(record.breaks),
             workedMinutes: record.checkOut ? workedMinutes(record) : null,
           }
         : null,
