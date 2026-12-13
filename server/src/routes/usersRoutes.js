@@ -5,11 +5,13 @@
 
 import { admin, staff } from '../middleware/access.js';
 import { auth } from '../security.js';
-import { listUsers, updateUser, decideRegistration } from '../controllers/usersController.js';
+import { listUsers, updateUser, decideRegistration, getEmployeeDetails, createEmployee } from '../controllers/usersController.js';
 
 // Keep the method, path and authorization order visible in one place.
 export function registerUsersRoutes(route) {
   route('get', '/users', auth, staff, listUsers);
+  route('get', '/users/:id', auth, admin, getEmployeeDetails);
+  route('post', '/users', auth, admin, createEmployee);
   route('post', '/users/:id/registration-decision', auth, staff, decideRegistration);
   route('patch', '/users/:id', auth, admin, updateUser);
 }
