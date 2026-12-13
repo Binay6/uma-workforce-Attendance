@@ -68,12 +68,13 @@ export function buildCalendar({
       (request) => request.status === 'approved' && request.from <= day && request.to >= day,
     );
     const leave = approved.some((request) => request.kind === 'leave');
-    const joined = employee.joiningDate || (employee.createdAt ? dayKey(new Date(employee.createdAt)) : null);
+    // Account creation is not an employment start date. Keep legacy days unknown until HR supplies it.
+    const joined = employee.joiningDate;
     const outsideEmployment = (joined && day < joined) || (employee.leavingDate && day > employee.leavingDate);
     let status;
     // Preserve historic stored absence for audit; project it as week-off in v1.3.
     if (record) status = record.classification === 'absent' ? 'week-off' : approved.some(r=>r.kind==='half-day') ? 'half-day' : record.classification;
-    else if (outsideEmployment || employee.status === 'pending' || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
+    else if (!joined || outsideEmployment || employee.status === 'pending' || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
     else if (leave) status = 'leave';
     else if (holiday) status = 'holiday';
     else if (approved.some(request => request.kind === 'week-off')) status = 'week-off';
