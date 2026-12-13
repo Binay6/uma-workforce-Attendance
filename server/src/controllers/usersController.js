@@ -5,10 +5,11 @@
  */
 
 import bcrypt from 'bcryptjs';
-import { Attendance, Shift, Store, User } from '../models.js';
+import { Attendance, Store, User } from '../models.js';
 import { fail, publicUser } from '../security.js';
 import { objectId, trim, validPassword } from '../utils/input.js';
 import { employeeFields } from '../services/employeeFields.js';
+import { commonShift } from '../services/shiftService.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
 
 /** Admin sees all accounts; manager sees employees assigned to their store. */
@@ -30,9 +31,6 @@ export const updateUser = async (req, res) => {
     role = user.role,
     status = user.status,
     store = user.store,
-    shift = user.shift,
-    maxBreaks = user.maxBreaks,
-    weekOffs = user.weekOffs,
   } = req.body;
   if (
     !['employee', 'manager'].includes(role) ||
@@ -49,15 +47,11 @@ export const updateUser = async (req, res) => {
     fail(400, 'An existing account cannot return to registration review.');
   // Values supplied by the browser must be strings or null, not query objects.
   if (req.body.store !== undefined && store !== null) objectId(store, 'store');
-  if (req.body.shift !== undefined && shift !== null) objectId(shift, 'shift');
   if (store && !(await Store.exists({ _id: store, active: true }))) fail(400, 'Store is invalid.');
-  if (shift && !(await Shift.exists({ _id: shift }))) fail(400, 'Shift is invalid.');
-  if (status === 'active' && (!store || (role === 'employee' && !shift)))
-    fail(400, 'Assign store and employee shift before activation.');
-  if (maxBreaks !== null && (!Number.isInteger(maxBreaks) || maxBreaks < 0 || maxBreaks > 20))
-    fail(400, 'Break limit must be 0–20 or null.');
-  if (!Array.isArray(weekOffs) || weekOffs.some((x) => !Number.isInteger(x) || x < 0 || x > 6))
-    fail(400, 'Invalid week-off days.');
+  if (status === 'active' && !store) fail(400, 'Assign an active store before activation.');
+  const shift = status === 'active' ? (await commonShift())._id : user.shift;
+  const maxBreaks = 2;
+  const weekOffs = [];
   if (
     (status !== 'active' || role !== 'employee') &&
     (await Attendance.exists({ employee: user._id, active: true }))
@@ -120,8 +114,6 @@ export const decideRegistration = async (req, res) => {
   if (decision === 'approve') {
     if (!pending.store || !(await Store.exists({ _id: pending.store, active: true })))
       fail(400, 'Assign an active store before approving.');
-    // Until the common-shift migration is complete, require one unambiguous 10 AM shift.
-    // Never invent a normal shift end or silently choose between competing shifts.
     set.shift = (await commonShift())._id;
     set.maxBreaks = 2;
     set.weekOffs = [];
@@ -136,16 +128,6 @@ export const decideRegistration = async (req, res) => {
   if (!updated) fail(409, 'Registration changed or was already decided. Refresh the list.');
   res.json(publicUser(updated));
 };
-
-/** Until common-shift synchronization is completed, require a uniquely configured shift.
- * Do not replace the normal end time with the automatic checkout cutoff.
- */
-async function commonShift() {
-  const candidates = await Shift.find({ start: '10:00', end: { $gt: '10:00' } }).limit(2);
-  if (candidates.length !== 1)
-    fail(409, 'Admin must configure one 10:00 AM common shift first.');
-  return candidates[0];
-}
 
 /** Private personal fields are served only by this admin-only, non-cacheable route. */
 export const getEmployeeDetails = async (req, res) => {
