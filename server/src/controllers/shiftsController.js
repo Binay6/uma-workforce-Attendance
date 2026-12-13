@@ -1,23 +1,29 @@
-/**
- * FILE GUIDE: Shift listing and admin configuration. Delegate time and break validation to shiftService
- * so the policy remains centralized.
- */
-
-import { Shift } from '../models.js';
+/** Admin manages the single workforce shift; keep existing API paths. */
+import { Shift, User } from '../models.js';
 import { fail } from '../security.js';
-import { shiftFields } from '../services/shiftService.js';
+import { shiftFields, commonShift } from '../services/shiftService.js';
 
-/** Return configured shifts. */
-export const listShifts = async (req, res) => res.json(await Shift.find().sort('name'));
+export const listShifts = async (req, res) => {
+  const shift = await commonShift(false);
+  res.json(shift ? [shift] : []);
+};
 
-/** Validate and create a new shift. */
-export const createShift = async (req, res) =>
-  res.status(201).json(await Shift.create(shiftFields(req.body)));
+async function saveCommonShift(body) {
+  const values = shiftFields(body);
+  // Unique sparse marker prevents duplicate canonical shifts during concurrent saves.
+  const shift = await Shift.findOneAndUpdate({ commonKey: 'workforce' },
+    { $set: values, $setOnInsert: { commonKey: 'workforce' } },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true });
+  // Existing employee references remain useful to older clients. Do not touch former employees.
+  // The attendance and tracking APIs also read the canonical record directly.
+  await User.updateMany({ role: { $in: ['employee', 'manager'] }, status: { $in: ['active', 'pending'] } },
+    { $set: { shift: shift._id, maxBreaks: 2, weekOffs: [] }, $inc: { __v: 1 } });
+  return shift;
+}
 
-/** Update shift configuration without rewriting existing attendance snapshots. */
+export const createShift = async (req, res) => res.status(201).json(await saveCommonShift(req.body));
 export const updateShift = async (req, res) => {
-  const s = await Shift.findById(req.params.id);
-  if (!s) fail(404, 'Shift not found.');
-  Object.assign(s, shiftFields(req.body));
-  res.json(await s.save());
+  const shift = await commonShift();
+  if (String(shift._id) !== req.params.id) fail(404, 'Common shift not found.');
+  res.json(await saveCommonShift(req.body));
 };
