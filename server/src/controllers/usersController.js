@@ -10,6 +10,7 @@ import { fail, publicUser } from '../security.js';
 import { objectId, trim, validPassword } from '../utils/input.js';
 import { employeeFields } from '../services/employeeFields.js';
 import { commonShift } from '../services/shiftService.js';
+import { dayKey } from '../rules.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
 
 /** Admin sees all accounts; manager sees employees assigned to their store. */
@@ -45,6 +46,12 @@ export const updateUser = async (req, res) => {
     fail(409, 'Use the registration approval action first.');
   if (user.status !== 'pending' && status === 'pending')
     fail(400, 'An existing account cannot return to registration review.');
+  // A rejected registration is final. Ordinary lifecycle editing must not bypass the shared decision.
+  if (status === 'active' && user.employeeHistory?.some(item => item.action === 'registration-reject'))
+    fail(409, 'A rejected registration cannot be activated through employee editing.');
+  const leavingDate = fields.leavingDate === undefined ? user.leavingDate : fields.leavingDate;
+  if (status === 'active' && leavingDate && leavingDate < dayKey())
+    fail(400, 'Deactivate an account whose recorded employment has ended.');
   // Values supplied by the browser must be strings or null, not query objects.
   if (req.body.store !== undefined && store !== null) objectId(store, 'store');
   if (store && !(await Store.exists({ _id: store, active: true }))) fail(400, 'Store is invalid.');
@@ -82,7 +89,7 @@ export const updateUser = async (req, res) => {
     await clearEmployeeLocation(user._id).catch(() =>
       console.error('Location cleanup after account change failed.'),
     );
-  res.json(publicUser(user, true));
+  res.set('Cache-Control', 'no-store').json(publicUser(user, true));
 };
 
 /** Both staff roles can decide a pending registration; only its assigned manager can decide it.
