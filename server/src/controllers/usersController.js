@@ -4,9 +4,11 @@
  * tracking state.
  */
 
+import bcrypt from 'bcryptjs';
 import { Attendance, Shift, Store, User } from '../models.js';
 import { fail, publicUser } from '../security.js';
-import { objectId } from '../utils/input.js';
+import { objectId, trim, validPassword } from '../utils/input.js';
+import { employeeFields } from '../services/employeeFields.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
 
 /** Admin sees all accounts; manager sees employees assigned to their store. */
@@ -21,7 +23,7 @@ export const listUsers = async (req, res) => {
 };
 
 export const updateUser = async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findById(objectId(req.params.id, 'employee'));
   if (!user) fail(404, 'Employee not found.');
   if (user.role === 'admin') fail(400, 'Admin account cannot be modified here.');
   const {
@@ -37,6 +39,9 @@ export const updateUser = async (req, res) => {
     !['pending', 'active', 'disabled'].includes(status)
   )
     fail(400, 'Invalid role or status.');
+  const fields = employeeFields(req.body, false, user.toObject());
+  if (user.status === 'pending' && role !== user.role)
+    fail(409, 'Decide the registration before changing its role.');
   // Pending registrations must use the shared decision endpoint, including admin decisions.
   if (user.status === 'pending' && status !== 'pending')
     fail(409, 'Use the registration approval action first.');
@@ -64,7 +69,12 @@ export const updateUser = async (req, res) => {
   }
   const clearTracking =
     status !== 'active' || role !== 'employee' || String(shift ?? '') !== String(user.shift ?? '');
+  const changed = Object.keys(fields).filter(key => fields[key] !== user[key]);
+  for (const [key, value] of Object.entries({ role, status, store, shift, maxBreaks })) {
+    if (String(value ?? '') !== String(user[key] ?? '')) changed.push(key);
+  }
   Object.assign(user, {
+    ...fields,
     role,
     status,
     store: store || null,
@@ -72,12 +82,13 @@ export const updateUser = async (req, res) => {
     maxBreaks,
     weekOffs: [...new Set(weekOffs)],
   });
+  if (changed.length) user.employeeHistory.push({ by: req.user._id, at: new Date(), action: 'admin-update', fields: changed });
   await user.save();
   if (clearTracking)
     await clearEmployeeLocation(user._id).catch(() =>
       console.error('Location cleanup after account change failed.'),
     );
-  res.json(publicUser(user));
+  res.json(publicUser(user, true));
 };
 
 /** Both staff roles can decide a pending registration; only its assigned manager can decide it.
@@ -111,10 +122,7 @@ export const decideRegistration = async (req, res) => {
       fail(400, 'Assign an active store before approving.');
     // Until the common-shift migration is complete, require one unambiguous 10 AM shift.
     // Never invent a normal shift end or silently choose between competing shifts.
-    const candidates = await Shift.find({ start: '10:00', end: { $gt: '10:00' } }).limit(2);
-    if (candidates.length !== 1)
-      fail(409, 'Admin must configure one 10:00 AM common shift before approval.');
-    set.shift = candidates[0]._id;
+    set.shift = (await commonShift())._id;
     set.maxBreaks = 2;
     set.weekOffs = [];
   }
@@ -127,4 +135,45 @@ export const decideRegistration = async (req, res) => {
   }, { new: true, runValidators: true });
   if (!updated) fail(409, 'Registration changed or was already decided. Refresh the list.');
   res.json(publicUser(updated));
+};
+
+/** Until common-shift synchronization is completed, require a uniquely configured shift.
+ * Do not replace the normal end time with the automatic checkout cutoff.
+ */
+async function commonShift() {
+  const candidates = await Shift.find({ start: '10:00', end: { $gt: '10:00' } }).limit(2);
+  if (candidates.length !== 1)
+    fail(409, 'Admin must configure one 10:00 AM common shift first.');
+  return candidates[0];
+}
+
+/** Private personal fields are served only by this admin-only, non-cacheable route. */
+export const getEmployeeDetails = async (req, res) => {
+  const user = await User.findById(objectId(req.params.id, 'employee')).populate('store shift');
+  if (!user) fail(404, 'Employee not found.');
+  if (user.role === 'admin') fail(403, 'Admin accounts cannot be managed here.');
+  res.set('Cache-Control', 'no-store').json(publicUser(user, true));
+};
+
+/** Admin can create an employee or manager directly; never accept a client-supplied hash. */
+export const createEmployee = async (req, res) => {
+  const fields = employeeFields(req.body, true);
+  const employeeId = trim(req.body.employeeId, 40).toUpperCase();
+  const role = req.body.role ?? 'employee';
+  const minimum = process.env.NODE_ENV === 'production' ? 12 : 8;
+  if (!employeeId || !validPassword(req.body.password, minimum))
+    fail(400, 'Employee ID and valid initial password required.');
+  if (!['employee', 'manager'].includes(role))
+    fail(400, 'Only employee and manager accounts can be created here.');
+  if (fields.leavingDate) fail(400, 'A new employee cannot have a leaving date.');
+  const store = objectId(req.body.store, 'store');
+  if (!(await Store.exists({ _id: store, active: true }))) fail(400, 'Choose an active store.');
+  const shift = await commonShift();
+  const user = await User.create({
+    ...fields, employeeId, role, store, shift: shift._id,
+    status: 'active', maxBreaks: 2, weekOffs: [], leavingDate: null,
+    passwordHash: await bcrypt.hash(req.body.password, 12),
+    employeeHistory: [{ by: req.user._id, at: new Date(), action: 'admin-create', fields: ['employeeId', 'role', 'store', 'status'] }],
+  });
+  res.status(201).set('Cache-Control', 'no-store').json(publicUser(user, true));
 };
