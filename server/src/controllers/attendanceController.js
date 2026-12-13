@@ -51,6 +51,8 @@ export const getCurrentAttendance = async (req, res) => {
 export const checkIn = async (req, res) => {
   const now = new Date();
   const day = dayKey(now);
+  if ((req.user.joiningDate && day < req.user.joiningDate) || (req.user.leavingDate && day > req.user.leavingDate))
+    fail(403, 'Attendance is outside your recorded employment dates.');
   await closeOverdueAttendance(now, req.user._id);
   if (now >= dailyCutoff(day)) fail(409, 'Daily attendance has closed. Check in tomorrow.');
   if (await Attendance.exists({ employee: req.user._id, $or: [{ active: true }, { day }] })) {
