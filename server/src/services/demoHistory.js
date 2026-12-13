@@ -45,6 +45,9 @@ export async function seedDemoHistory(store, passwordHash) {
       'HIST001 already belongs to a different account. Use a separate local demo database.',
     );
   }
+  // Only this verified synthetic account is eligible for automatic demo-only backfill.
+  await User.updateOne({ _id: employee._id, joiningDate: { $exists: false } }, { $set: { joiningDate: first } });
+  await User.updateOne({ _id: employee._id, payrollType: { $exists: false } }, { $set: { payrollType: 'payroll' } });
   const manager = await User.findOne({ employeeId: 'MGR001', role: 'manager', store: store._id });
   if (!manager) throw Error('Demo history requires the seeded store manager.');
   // Never manufacture a check-in for an absent employee: the calendar derives "No check-in".
