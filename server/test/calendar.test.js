@@ -9,7 +9,7 @@ import { buildCalendar, monthDays, shiftEnd } from '../src/services/calendarRule
 
 // Reuse fixed dates to make the tests independent of the machine's timezone and current day.
 const now = new Date('2026-12-05T18:00:00+05:30');
-const employee = { status: 'active', weekOffs: [0], shift: { start: '09:00', end: '17:00' } };
+const employee = { status: 'active', joiningDate: '2026-12-01', shift: { start: '09:00', end: '17:00' } };
 const calendar = (overrides) =>
   buildCalendar({
     days: monthDays('2026-12'),
@@ -88,14 +88,14 @@ test('actual attendance wins over holidays; details include net work time and no
   assert.equal(day.attendance.workedMinutes, 270);
   assert.equal('selfie' in day.attendance, false);
 });
-test('unknown schedule or dates before account creation are not marked absent', () => {
+test('unknown employment dates or dates before joining are not marked week-off', () => {
   assert.equal(
     find(calendar({ employee: { ...employee, shift: null } }), '2026-12-05').status,
     'pending',
   );
   assert.equal(
     find(
-      calendar({ employee: { ...employee, createdAt: new Date('2026-12-04T12:00:00+05:30') } }),
+      calendar({ employee: { ...employee, joiningDate: '2026-12-04' } }),
       '2026-12-03',
     ).status,
     'unknown',
@@ -124,4 +124,8 @@ test('demo history covers past two months and current month without today or fut
     assert.ok(plan.days.some((row) => row.status === status));
   assert.equal(demoHistoryPlan(new Date('2027-01-01T01:00:00+05:30')).first, '2026-11-01');
   assert.deepEqual(demoHistoryPlan(now), plan);
+});
+
+test('unknown joining date never creates guessed historical week-offs', () => {
+  assert.equal(find(calendar({ employee: { ...employee, joiningDate: undefined } }), '2026-12-03').status, 'unknown');
 });
