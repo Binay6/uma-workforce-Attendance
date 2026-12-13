@@ -18,6 +18,14 @@ export function Employees({ call, me }) {
     shifts = useLoad(call, '/shifts'),
     a = useAction();
   const [f, setF] = useState(null);
+  function decide(x, decision) {
+    if (!window.confirm((decision === 'approve' ? 'Approve ' : 'Reject ') + x.name + '?')) return;
+    a.run(async () => {
+      await call('/users/' + x._id + '/registration-decision', json('POST', { decision }));
+      await r.reload();
+      return 'Registration ' + (decision === 'approve' ? 'approved.' : 'rejected.');
+    });
+  }
   function edit(x) {
     setF({ ...x, store: id(x.store), shift: id(x.shift), maxBreaks: x.maxBreaks ?? '' });
   }
@@ -48,7 +56,7 @@ export function Employees({ call, me }) {
           'Shift',
           'Week-offs',
           'Status',
-          ...(me.role === 'admin' ? ['Action'] : []),
+          'Action',
         ]}
         rows={r.data.map((x) => [
           x.employeeId,
@@ -58,17 +66,17 @@ export function Employees({ call, me }) {
           x.shift?.name,
           x.weekOffs?.map((d) => DAYS[d]).join(', '),
           <Badge>{x.status}</Badge>,
-          ...(me.role === 'admin'
-            ? [
-                x.role === 'admin' ? (
-                  '—'
-                ) : (
-                  <button className="small" onClick={() => edit(x)}>
-                    Manage
-                  </button>
-                ),
-              ]
-            : []),
+          <div className="actions">
+            {x.role === 'employee' && x.status === 'pending' && (
+              <>
+                <button className="small" disabled={a.busy} onClick={() => decide(x, 'approve')}>Approve</button>
+                <button className="secondary small" disabled={a.busy} onClick={() => decide(x, 'reject')}>Reject</button>
+              </>
+            )}
+            {me.role === 'admin' && x.role !== 'admin' && (
+              <button className="small" onClick={() => edit(x)}>Manage</button>
+            )}
+          </div>,
         ])}
       />
       {f && (
@@ -98,7 +106,7 @@ export function Employees({ call, me }) {
           <div className="formrow">
             <label>
               Role
-              <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
+              <select disabled={f.status === 'pending'} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
                 <option>employee</option>
                 <option>manager</option>
               </select>
@@ -106,7 +114,7 @@ export function Employees({ call, me }) {
             <label>
               Status
               <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-                {['pending', 'active', 'disabled'].map((x) => (
+                {(f.status === 'pending' ? ['pending'] : ['active', 'disabled']).map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>
