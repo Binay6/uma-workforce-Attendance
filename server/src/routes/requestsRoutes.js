@@ -11,5 +11,5 @@ import { listRequests, createRequest, reviewRequest } from '../controllers/reque
 export function registerRequestsRoutes(route) {
   route('get', '/requests', auth, listRequests);
   route('post', '/requests', auth, employee, createRequest);
-  route('patch', '/requests/:id/review', auth, roles('manager'), reviewRequest);
+  route('patch', '/requests/:id/review', auth, roles('manager', 'admin'), reviewRequest);
 }

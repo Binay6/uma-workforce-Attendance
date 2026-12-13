@@ -38,7 +38,7 @@ export async function getCalendar(req, res) {
     Request.find({
       employee: employeeId,
       status: 'approved',
-      kind: { $in: ['leave', 'week-off'] },
+      kind: { $in: ['leave', 'week-off', 'half-day'] },
       from: { $lte: last },
       to: { $gte: first },
     })

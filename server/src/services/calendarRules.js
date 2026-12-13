@@ -72,7 +72,7 @@ export function buildCalendar({
     const outsideEmployment = (joined && day < joined) || (employee.leavingDate && day > employee.leavingDate);
     let status;
     // Preserve historic stored absence for audit; project it as week-off in v1.3.
-    if (record) status = record.classification === 'absent' ? 'week-off' : record.classification;
+    if (record) status = record.classification === 'absent' ? 'week-off' : approved.some(r=>r.kind==='half-day') ? 'half-day' : record.classification;
     else if (outsideEmployment || employee.status === 'pending' || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
     else if (leave) status = 'leave';
     else if (holiday) status = 'holiday';

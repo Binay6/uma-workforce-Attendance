@@ -25,7 +25,7 @@ export const createRequest = async (req, res) => {
     reason = trim(req.body.reason, 500);
 
   if (
-    !['leave', 'correction', 'week-off'].includes(kind) ||
+    !['leave', 'correction', 'week-off', 'half-day'].includes(kind) ||
     !validDate(from) ||
     !validDate(to) ||
     from > to ||
@@ -35,7 +35,7 @@ export const createRequest = async (req, res) => {
 
   if ((Date.parse(to) - Date.parse(from)) / DAY_MS > 366) fail(400, 'Date range too long.');
 
-  if (kind === 'correction' && (from !== to || from > dayKey()))
+  if (['correction','half-day'].includes(kind) && (from !== to || from > dayKey()))
     fail(400, 'Submit one current or past date per attendance correction.');
   // Catch duplicate/overlapping requests before creation. The review save is
   // independently protected by optimistic concurrency.
@@ -56,7 +56,7 @@ export const createRequest = async (req, res) => {
   res.status(201).json(await Request.create({ employee: req.user._id, kind, from, to, reason }));
 };
 
-/** Only the assigned manager can approve or reject a pending request. */
+/** An admin or assigned manager can decide once. Optimistic concurrency protects simultaneous decisions. */
 export const reviewRequest = async (req, res) => {
   const r = await Request.findById(req.params.id);
 

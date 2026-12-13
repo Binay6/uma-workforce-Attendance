@@ -128,7 +128,7 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
                   >
                     Selfie
                   </button>
-                  {me.role === 'manager' && (
+                  {me.role !== 'employee' && (
                     <button className="small" onClick={() => setSelected(x)}>
                       Classify / correct
                     </button>
@@ -171,7 +171,7 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           </button>
         </div>
       )}
-      {me.role === 'manager' && <ManualAttendance call={call} reload={reloadAfterEdit} />}
+      {me.role !== 'employee' && <ManualAttendance call={call} reload={reloadAfterEdit} />}
       {selected && (
         <AttendanceEdit
           key={selected._id}

@@ -28,8 +28,8 @@ export function registerAttendanceRoutes(route) {
   route('post', '/attendance/check-out', auth, employee, checkOut);
   route('get', '/attendance', auth, listAttendance);
   route('get', '/attendance/report.csv', auth, staff, exportAttendance);
-  route('post', '/attendance/manual', auth, roles('manager'), createManualAttendance);
+  route('post', '/attendance/manual', auth, roles('manager', 'admin'), createManualAttendance);
   route('get', '/attendance/:id/selfie', auth, staff, getSelfie);
-  route('patch', '/attendance/:id/classify', auth, roles('manager'), classifyAttendance);
-  route('patch', '/attendance/:id/correct', auth, roles('manager'), correctAttendance);
+  route('patch', '/attendance/:id/classify', auth, roles('manager', 'admin'), classifyAttendance);
+  route('patch', '/attendance/:id/correct', auth, roles('manager', 'admin'), correctAttendance);
 }
