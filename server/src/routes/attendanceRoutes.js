@@ -5,6 +5,7 @@
 
 import { auth, roles } from '../security.js';
 import { employee, staff } from '../middleware/access.js';
+import { exportExcel } from '../controllers/reportsController.js';
 import {
   getCurrentAttendance,
   checkIn,
@@ -28,6 +29,7 @@ export function registerAttendanceRoutes(route) {
   route('post', '/attendance/check-out', auth, employee, checkOut);
   route('get', '/attendance', auth, listAttendance);
   route('get', '/attendance/report.csv', auth, staff, exportAttendance);
+  route('get', '/attendance/report.xlsx', auth, staff, exportExcel);
   route('post', '/attendance/manual', auth, roles('manager', 'admin'), createManualAttendance);
   route('get', '/attendance/:id/selfie', auth, staff, getSelfie);
   route('patch', '/attendance/:id/classify', auth, roles('manager', 'admin'), classifyAttendance);
