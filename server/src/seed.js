@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { Attendance, Holiday, Request, Store, Shift, User } from './models.js';
 import { seedDemoHistory } from './services/demoHistory.js';
+import { dayKey } from './rules.js';
 if (process.env.DEMO_SEED !== 'true' || process.env.NODE_ENV === 'production')
   throw Error('Demo seed disabled.');
 await mongoose.connect(process.env.MONGO_URI);
@@ -73,6 +74,7 @@ try {
           maxBreaks: 2,
           weekOffs: [],
           payrollType: 'payroll',
+          joiningDate: dayKey(),
           passwordHash: await bcrypt.hash('UmaDemo@123', 12),
         },
       },
