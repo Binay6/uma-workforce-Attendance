@@ -1,0 +1,232 @@
+
+> uma-workforce-mern@1.2.0 test
+> npm run test -w server && npm run test -w client
+
+
+> test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: month validation and leap-year day counts
+ok 1 - month validation and leap-year day counts
+  ---
+  duration_ms: 4.290846
+  type: 'test'
+  ...
+# Subtest: shift end uses IST and overnight shift ends on next day
+ok 2 - shift end uses IST and overnight shift ends on next day
+  ---
+  duration_ms: 0.292175
+  type: 'test'
+  ...
+# Subtest: no premature absence for today or overnight work; missing is not final absent
+ok 3 - no premature absence for today or overnight work; missing is not final absent
+  ---
+  duration_ms: 33.26404
+  type: 'test'
+  ...
+# Subtest: approved requests, holidays and recurring week-off are classified without creating attendance
+ok 4 - approved requests, holidays and recurring week-off are classified without creating attendance
+  ---
+  duration_ms: 0.785678
+  type: 'test'
+  ...
+# Subtest: actual attendance wins over holidays; details include net work time and no selfie
+ok 5 - actual attendance wins over holidays; details include net work time and no selfie
+  ---
+  duration_ms: 0.87195
+  type: 'test'
+  ...
+# Subtest: unknown schedule or dates before account creation are not marked absent
+ok 6 - unknown schedule or dates before account creation are not marked absent
+  ---
+  duration_ms: 3.629382
+  type: 'test'
+  ...
+# Subtest: calendar quarter is complete including leap years and 92-day Q4
+ok 7 - calendar quarter is complete including leap years and 92-day Q4
+  ---
+  duration_ms: 4.886618
+  type: 'test'
+  ...
+# Subtest: demo history covers past two months and current month without today or future records
+ok 8 - demo history covers past two months and current month without today or future records
+  ---
+  duration_ms: 12.606079
+  type: 'test'
+  ...
+# Subtest: timestamps reject normalized dates and missing timezones
+ok 9 - timestamps reject normalized dates and missing timezones
+  ---
+  duration_ms: 1.872725
+  type: 'test'
+  ...
+# Subtest: correction cannot overlap breaks or place them outside attendance
+ok 10 - correction cannot overlap breaks or place them outside attendance
+  ---
+  duration_ms: 0.380549
+  type: 'test'
+  ...
+# Subtest: checkout cannot leave an open break or be in the future
+ok 11 - checkout cannot leave an open break or be in the future
+  ---
+  duration_ms: 0.23405
+  type: 'test'
+  ...
+# Subtest: geofence uses raw distance and excludes disabled stores
+ok 12 - geofence uses raw distance and excludes disabled stores
+  ---
+  duration_ms: 10.06088
+  type: 'test'
+  ...
+# Subtest: manager monitoring is explicitly opt-in, never employee-accessible
+ok 13 - manager monitoring is explicitly opt-in, never employee-accessible
+  ---
+  duration_ms: 0.386192
+  type: 'test'
+  ...
+# Subtest: production rejects demo configuration
+ok 14 - production rejects demo configuration
+  ---
+  duration_ms: 0.939666
+  type: 'test'
+  ...
+# Subtest: IST day changes at midnight
+ok 15 - IST day changes at midnight
+  ---
+  duration_ms: 37.668083
+  type: 'test'
+  ...
+# Subtest: strict real dates
+ok 16 - strict real dates
+  ---
+  duration_ms: 0.472605
+  type: 'test'
+  ...
+# Subtest: reject invalid coordinates
+ok 17 - reject invalid coordinates
+  ---
+  duration_ms: 0.231866
+  type: 'test'
+  ...
+# Subtest: distance at same point
+ok 18 - distance at same point
+  ---
+  duration_ms: 0.331768
+  type: 'test'
+  ...
+# Subtest: geofence inside and outside
+ok 19 - geofence inside and outside
+  ---
+  duration_ms: 0.399637
+  type: 'test'
+  ...
+# Subtest: nearest store
+ok 20 - nearest store
+  ---
+  duration_ms: 0.281399
+  type: 'test'
+  ...
+# Subtest: day shift
+ok 21 - day shift
+  ---
+  duration_ms: 1.786163
+  type: 'test'
+  ...
+# Subtest: overnight shift
+ok 22 - overnight shift
+  ---
+  duration_ms: 0.35173
+  type: 'test'
+  ...
+# Subtest: outside shift
+ok 23 - outside shift
+  ---
+  duration_ms: 0.829168
+  type: 'test'
+  ...
+# Subtest: break limit and open break
+ok 24 - break limit and open break
+  ---
+  duration_ms: 0.97951
+  type: 'test'
+  ...
+# Subtest: CSV injection mitigation
+ok 25 - CSV injection mitigation
+  ---
+  duration_ms: 0.530243
+  type: 'test'
+  ...
+# Subtest: worked minutes subtract breaks
+ok 26 - worked minutes subtract breaks
+  ---
+  duration_ms: 0.415539
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 216.165465
+
+> test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: quarter selection and year boundary navigation
+ok 1 - quarter selection and year boundary navigation
+  ---
+  duration_ms: 2.424654
+  type: 'test'
+  ...
+# Subtest: quarter and month totals include today but exclude upcoming holidays and leave
+ok 2 - quarter and month totals include today but exclude upcoming holidays and leave
+  ---
+  duration_ms: 0.477867
+  type: 'test'
+  ...
+# Subtest: new filter invalidates an older response
+ok 3 - new filter invalidates an older response
+  ---
+  duration_ms: 1.439649
+  type: 'test'
+  ...
+# Subtest: rapid duplicate action is blocked until release
+ok 4 - rapid duplicate action is blocked until release
+  ---
+  duration_ms: 0.223533
+  type: 'test'
+  ...
+# Subtest: location clear runs after pending write even after failure
+ok 5 - location clear runs after pending write even after failure
+  ---
+  duration_ms: 2.191414
+  type: 'test'
+  ...
+# Subtest: shift eligibility uses IST, handles midnight and excludes end
+ok 6 - shift eligibility uses IST, handles midnight and excludes end
+  ---
+  duration_ms: 17.967226
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 114.307543
+Parsed 80 JS/JSX files, verified static relative imports and file guides. 58/69 pre-existing JS/JSX files have identical printed syntax trees (comments excluded).
+Changed syntax in pre-existing files: server/integration/api.test.js, server/src/app.js, server/src/index.js, server/src/middleware/validateBody.js, server/src/models.js, server/src/seed.js, server/src/services/productionGuard.js, client/src/App.jsx, client/src/components/ui.jsx, client/src/pages/AttendancePage.jsx, client/src/pages/Schedule.jsx
+All pre-existing route modules have identical printed syntax trees.
+node --check: passed all .js files.
+
+Static Chromium CSS fixture (representative shell, controls, calendar and table, not the running React app): no page/calendar horizontal overflow at 320, 360, 390, 768, 1024 and 1440 px.
+
+Full React build: attempted, unavailable (vite not installed). npm registry ping: failed EAI_AGAIN. Live MongoDB integration and formatter: not run (dependencies unavailable).
