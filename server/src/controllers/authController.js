@@ -46,15 +46,19 @@ export const login = async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.passwordHash)))
     fail(401, 'Invalid employee ID or password.');
   if (user.status !== 'active') fail(403, 'Account awaits approval or is disabled.');
-  res.set('Cache-Control', 'no-store').json({ token: tokenFor(user), user: publicUser(user) });
+  if (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))
+    fail(403, 'Temporary password expired. Contact your manager or administrator.');
+  res.set('Cache-Control', 'no-store').json({ token: tokenFor(user), user: user.mustChangePassword ? { mustChangePassword: true } : publicUser(user) });
 };
 
 /** Capabilities are a UI hint; the corresponding API enforces them separately. */
 export const getCurrentUser = async (req, res) => {
+  if (req.user.mustChangePassword) return res.json({ mustChangePassword: true });
   const user = await req.user.populate('store');
   const shift = await commonShift(false);
   res.set('Cache-Control', 'no-store').json({
     ...publicUser(user, true),
+    mustChangePassword: Boolean(user.mustChangePassword),
     shift,
     maxBreaks: 2,
     weekOffs: [],

@@ -4,8 +4,9 @@
  */
 
 import { Store } from '../models.js';
-import { auth } from '../security.js';
-import { authLimit } from '../middleware/authRateLimit.js';
+import { authAllowPasswordChange } from '../security.js';
+import { authLimit, passwordLimit } from '../middleware/authRateLimit.js';
+import { changePassword } from '../controllers/passwordController.js';
 import { register, login, getCurrentUser } from '../controllers/authController.js';
 
 // Keep the method, path and authorization order visible in one place.
@@ -15,5 +16,6 @@ export function registerAuthRoutes(route) {
     res.json(await Store.find({ active: true }).select('name code').sort('name')));
   route('post', '/auth/register', authLimit, register);
   route('post', '/auth/login', authLimit, login);
-  route('get', '/me', auth, getCurrentUser);
+  route('get', '/me', authAllowPasswordChange, getCurrentUser);
+  route('post', '/auth/change-password', authAllowPasswordChange, passwordLimit, changePassword);
 }

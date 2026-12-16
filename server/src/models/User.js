@@ -13,6 +13,10 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     // Never include the password hash in ordinary queries or user API responses.
     passwordHash: { type: String, required: true, select: false },
+    // Increment on every credential change to revoke previously issued JWTs.
+    passwordVersion: { type: Number, default: 0 },
+    mustChangePassword: { type: Boolean, default: false },
+    temporaryPasswordExpiresAt: Date,
     role: { type: String, enum: ['admin', 'manager', 'employee'], default: 'employee' },
     status: { type: String, enum: ['pending', 'active', 'disabled'], default: 'pending' },
     store: { type: ObjectId, ref: 'Store' },

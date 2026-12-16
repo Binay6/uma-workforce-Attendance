@@ -12,15 +12,15 @@ import { HttpError, fail, wrap } from './utils/errors.js';
 export { HttpError, fail, wrap } from './utils/errors.js';
 
 export function tokenFor(user) {
-  // Only identity is placed in the token. Role and status are read from MongoDB
+  // Identity and password version are placed in the token. Role and status are read from MongoDB
   // on every request so disabling an account invalidates subsequent API access.
-  return jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET, {
+  return jwt.sign({ sub: String(user._id), pv: user.passwordVersion ?? 0 }, process.env.JWT_SECRET, {
     expiresIn: '8h',
     algorithm: 'HS256',
   });
 }
 
-export const auth = wrap(async (req, res, next) => {
+const authenticate = (allowPasswordChange = false) => wrap(async (req, res, next) => {
   // Reject a missing/malformed Authorization header before asking JWT to verify it.
   const match = /^Bearer ([^\s]+)$/i.exec(req.headers.authorization ?? '');
   if (!match) fail(401, 'Please sign in again.');
@@ -38,9 +38,18 @@ export const auth = wrap(async (req, res, next) => {
   // Reload account status and role on every request; an old token cannot keep a disabled account active.
   const user = await User.findById(payload.sub);
   if (!user || user.status !== 'active') fail(403, 'Account is not active.');
+  // Legacy tokens/accounts have version zero; a reset invalidates all older tokens.
+  if ((payload.pv ?? 0) !== (user.passwordVersion ?? 0)) fail(401, 'Password changed. Please sign in again.');
+  if (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))
+    fail(403, 'Temporary password expired. Contact your manager or administrator.');
+  if (user.mustChangePassword && !allowPasswordChange) fail(403, 'Change your temporary password first.');
   req.user = user;
   next();
 });
+
+// Only profile and own-password endpoints may use a temporary-password session.
+export const auth = authenticate();
+export const authAllowPasswordChange = authenticate(true);
 
 export const roles =
   (...allowed) =>

@@ -133,6 +133,7 @@ export function Login({ onLogin }) {
           </button>
         </form>
         <Notice message={a.message} />
+        {!register && <p className="muted"><strong>Forgot password?</strong> Contact your assigned store manager or administrator for a temporary password.</p>}
         <button className="link" onClick={() => setRegister(!register)}>
           {register ? 'Back to sign in' : 'New employee? Register'}
         </button>

@@ -13,6 +13,7 @@ import { Employees } from './pages/Employees.jsx';
 import { Locations } from './pages/Locations.jsx';
 import { Login } from './pages/Login.jsx';
 import { Profile } from './pages/Profile.jsx';
+import { ChangePassword } from './pages/ChangePassword.jsx';
 import { Requests } from './pages/Requests.jsx';
 import { Schedule } from './pages/Schedule.jsx';
 import { Shifts } from './pages/Shifts.jsx';
@@ -33,6 +34,7 @@ const NAV_ICONS = {
   'Live location': '◎',
   Schedule: '◴',
   'My profile': '♙',
+  'Change password': '⚿',
 };
 
 /** One session and one current attendance resource are shared across screens.
@@ -43,11 +45,12 @@ export function App() {
   const [calendarRevision, setCalendarRevision] = useState(0);
   const [page, setPage] = useState('Overview');
   const [err, setErr] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
   // Memoizing the API wrapper keeps dependent hooks from refetching on every render.
   const call = useCallback((path, options) => api(path, options, token), [token]);
   const employee = me?.role === 'employee';
   // Only employees have personal active attendance; a null path disables this request for staff.
-  const current = useLoad(call, token && employee ? '/attendance/current' : null);
+  const current = useLoad(call, token && employee && !me?.mustChangePassword ? '/attendance/current' : null);
 
   useEffect(() => {
     if (!token) return;
@@ -83,7 +86,7 @@ export function App() {
   }, [token, call]);
 
   useEffect(() => {
-    if (!employee || !token) return;
+    if (!employee || !token || me?.mustChangePassword) return;
     const refresh = () => {
       if (document.visibilityState === 'visible') current.reload();
     };
@@ -93,9 +96,10 @@ export function App() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [employee, token, current.reload]);
+  }, [employee, token, me?.mustChangePassword, current.reload]);
 
   function login(nextToken) {
+    setLoginNotice('');
     sessionStorage.setItem('uma-token', nextToken);
     setMe(null);
     setErr('');
@@ -104,6 +108,7 @@ export function App() {
   }
 
   function logout() {
+    setLoginNotice('');
     // Unmounting Tracking queues its final clear with the old authorized call.
     // Do not wait for an unavailable network before closing the local session.
     sessionStorage.removeItem('uma-token');
@@ -113,10 +118,16 @@ export function App() {
     setErr('');
   }
 
+  function passwordChanged() {
+    logout();
+    setLoginNotice('Password changed. Sign in with your new password.');
+  }
+
   if (!token)
     return (
       <>
         <Login onLogin={login} />
+        {loginNotice && <div className="notice success" role="status">{loginNotice}</div>}
         {err && <div className="loginerror">{err}</div>}
       </>
     );
@@ -133,14 +144,20 @@ export function App() {
       </div>
     );
 
+  if (me.mustChangePassword) return <main>
+    <ChangePassword call={call} onChanged={passwordChanged} required />
+    <button className="secondary" onClick={logout}>Sign out</button>
+  </main>;
+
   // Navigation improves usability, but the backend still authorizes each request independently.
   const tabs = employee
-    ? ['Overview', 'Attendance', 'Requests', 'Schedule', 'My profile']
+    ? ['Overview', 'Attendance', 'Requests', 'Schedule', 'My profile', 'Change password']
     : [
         'Overview',
         'Attendance',
         'Requests',
         'Employees',
+        'Change password',
         ...(me.role === 'admin' ? ['Stores', 'Shifts', 'Holidays'] : []),
         ...(me.capabilities?.monitorLocations ? ['Live location'] : []),
       ];
@@ -232,6 +249,7 @@ export function App() {
         {activePage === 'Shifts' && <Shifts call={call} />}
         {activePage === 'Live location' && <Locations call={call} />}
         {activePage === 'Schedule' && <Schedule call={call} me={me} />}
+        {activePage === 'Change password' && <ChangePassword call={call} onChanged={passwordChanged} />}
         {activePage === 'My profile' && <Profile me={me} />}
         <footer>Uma Workforce · All times shown in IST</footer>
       </main>

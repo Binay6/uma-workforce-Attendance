@@ -1,7 +1,7 @@
 /** Staff directory. Managers only review their store's registrations.
  * Admin-only detail, creation and edit endpoints enforce access on the server.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Notice, Panel, Table } from '../components/ui.jsx';
 import { id } from '../utils/display.js';
 import { json } from '../api.js';
@@ -15,9 +15,13 @@ const empty = { employeeId: '', name: '', gender: '', birthDate: '', mobile: '',
 export function Employees({ call, me }) {
   const r = useLoad(call, '/users'), stores = useLoad(call, '/stores'), a = useAction();
   const [f, setF] = useState(null);
+  const [reset, setReset] = useState(null);
+  const resetForm = useRef(null);
+  useEffect(() => { if (reset?.id) resetForm.current?.scrollIntoView({ block: 'start' }); }, [reset?.id]);
   const isAdmin = me.role === 'admin';
   function field(key, value) { setF(old => ({ ...old, [key]: value })); }
   function edit(x) {
+    setReset(null);
     a.run(async () => {
       const details = await call('/users/' + x._id);
       setF({ ...empty, ...details, store: id(details.store) || '' });
@@ -31,6 +35,15 @@ export function Employees({ call, me }) {
       setF(null);
       await r.reload();
       return 'Registration ' + (decision === 'approve' ? 'approved.' : 'rejected.');
+    });
+  }
+  function resetSubmit(e) {
+    e.preventDefault();
+    a.run(async () => {
+      if (reset.temporaryPassword !== reset.confirmation) throw Error('Temporary passwords do not match.');
+      const result = await call('/users/' + reset.id + '/reset-password', json('POST', { currentPassword: reset.currentPassword, temporaryPassword: reset.temporaryPassword }));
+      setReset(null);
+      return result.message;
     });
   }
   function save(e) {
@@ -58,7 +71,7 @@ export function Employees({ call, me }) {
     <Panel title="Employee directory" subtitle={isAdmin ? 'Manage employee accounts and registration decisions.' : 'Review your assigned store registrations.'}
       action={<div className="actions">
         <button className="secondary" onClick={r.reload}>Refresh</button>
-        {isAdmin && <button className="primary" disabled={a.busy} onClick={() => setF({ ...empty })}>Add employee</button>}
+        {isAdmin && <button className="primary" disabled={a.busy} onClick={() => { setReset(null); setF({ ...empty }); }}>Add employee</button>}
       </div>}>
       <Notice message={a.message || ([r, stores].find(x => x.error) ? { error: true, text: [r, stores].find(x => x.error).error } : null)} />
       <Table headers={['ID', 'Name', 'Designation', 'Role', 'Store', 'Payroll', 'Joined', 'Left', 'Status', 'Action']}
@@ -70,9 +83,20 @@ export function Employees({ call, me }) {
               <button className="small" disabled={a.busy} onClick={() => decide(x, 'approve')}>Approve</button>
               <button className="secondary small" disabled={a.busy} onClick={() => decide(x, 'reject')}>Reject</button>
             </>}
+            {x.status === 'active' && (x.role === 'employee' || (isAdmin && x.role === 'manager')) && <button className="secondary small" disabled={a.busy} onClick={() => { setF(null); setReset({ id: x._id, name: x.name, currentPassword: '', temporaryPassword: '', confirmation: '' }); }}>Reset password</button>}
             {isAdmin && x.role !== 'admin' && <button className="small" disabled={a.busy} onClick={() => edit(x)}>Manage</button>}
           </div>
         ])} />
+      {reset && <form ref={resetForm} className="editor" onSubmit={resetSubmit}>
+        <h3>Reset password for {reset.name}</h3>
+        <p className="muted">Verify the employee’s identity first. It expires after 24 hours and must be replaced after sign-in. Previous sessions are revoked.</p>
+        <div className="formrow">
+          <label>Your own password<input required type="password" autoComplete="current-password" value={reset.currentPassword} onChange={e => setReset(r => ({ ...r, currentPassword: e.target.value }))} /></label>
+          <label>Temporary password<input required minLength={12} type="password" autoComplete="new-password" value={reset.temporaryPassword} onChange={e => setReset(r => ({ ...r, temporaryPassword: e.target.value }))} /></label>
+          <label>Confirm temporary password<input required minLength={12} type="password" autoComplete="new-password" value={reset.confirmation} onChange={e => setReset(r => ({ ...r, confirmation: e.target.value }))} /></label>
+        </div>
+        <div className="actions"><button className="primary" disabled={a.busy}>Reset password</button><button type="button" className="secondary" disabled={a.busy} onClick={() => setReset(null)}>Cancel</button></div>
+      </form>}
       {isAdmin && f && <form className="editor" onSubmit={save}>
         <h3>{f._id ? 'Manage ' + f.name : 'Add employee'}</h3>
         <div className="formrow">
