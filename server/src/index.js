@@ -6,6 +6,7 @@
 
 import mongoose from 'mongoose';
 import { Attendance, Holiday, Request, Shift, Store, User } from './models.js';
+import { closeOverdueAttendance } from './services/autoCheckout.js';
 import { cleanup } from './services/cleanupService.js';
 import { rejectDemoCredentials } from './services/productionGuard.js';
 import { createApp } from './app.js';
@@ -19,6 +20,16 @@ await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 
 await Promise.all([Store, Shift, User, Attendance, Request, Holiday].map((model) => model.init()));
 await rejectDemoCredentials();
 await cleanup();
+await closeOverdueAttendance();
+let closing = false;
+const checkoutTimer = setInterval(async () => {
+  if (closing) return;
+  closing = true;
+  try { await closeOverdueAttendance(); }
+  catch (error) { console.error('Automatic checkout failed', { name: error.name, code: error.code }); }
+  finally { closing = false; }
+}, 15000);
+checkoutTimer.unref();
 
 // Skip overlapping cleanup runs rather than creating an unbounded job backlog.
 let cleaning = false;
@@ -43,6 +54,7 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   clearInterval(timer);
+  clearInterval(checkoutTimer);
   // Stop accepting new requests before disconnecting their database.
   const timeout = setTimeout(() => process.exit(1), 15000);
   timeout.unref();

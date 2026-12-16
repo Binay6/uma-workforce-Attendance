@@ -1,26 +1,18 @@
-/**
- * FILE GUIDE: Shared validation for shift configuration. Reject invalid times and break counts; an end
- * earlier than the start is a valid overnight shift.
- */
-
+/** Shared common shift configuration and lookup. Historical attendance snapshots are immutable. */
+import { Shift } from '../models.js';
 import { fail } from '../utils/errors.js';
-import { trim } from '../utils/input.js';
-import { validClock } from '../rules.js';
+import { validClock, SHIFT_START, DAILY_BREAK_LIMIT } from '../rules.js';
 
-/** Validate local clock values; an end earlier than start is an overnight shift. */
 export function shiftFields(body) {
-  const name = trim(body.name);
-  const { start, end, maxBreaks } = body;
-  if (
-    !name ||
-    !validClock(start) ||
-    !validClock(end) ||
-    start === end ||
-    !Number.isInteger(maxBreaks) ||
-    maxBreaks < 0 ||
-    maxBreaks > 20
-  ) {
-    fail(400, 'Valid name, distinct shift times and 0–20 breaks required.');
-  }
-  return { name, start, end, maxBreaks };
+  if (body.start !== SHIFT_START || !validClock(body.end) || body.end <= SHIFT_START ||
+      body.maxBreaks !== DAILY_BREAK_LIMIT)
+    fail(400, 'Common shift must start at 10:00 AM, end later on the same day and allow two breaks.');
+  return { name: 'Common shift', start: SHIFT_START, end: body.end, maxBreaks: DAILY_BREAK_LIMIT };
+}
+
+/** Do not silently choose an old shift or invent the real business closing time. */
+export async function commonShift(required = true) {
+  const configured = await Shift.findOne({ commonKey: 'workforce' });
+  if (!configured && required) fail(409, 'Admin must configure the common shift first.');
+  return configured;
 }

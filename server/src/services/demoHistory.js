@@ -10,8 +10,8 @@ export async function seedDemoHistory(store, passwordHash) {
   }
   const { first, days } = demoHistoryPlan();
   const shift = await Shift.findOneAndUpdate(
-    { name: 'Demo history shift' },
-    { $setOnInsert: { name: 'Demo history shift', start: '09:00', end: '18:00', maxBreaks: 2 } },
+    { commonKey: 'workforce' },
+    { $setOnInsert: { name: 'Common shift', commonKey: 'workforce', start: '10:00', end: '19:00', maxBreaks: 2 } },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
   // Backdate creation for this synthetic employee only, so older leave/week-offs are visible.
@@ -25,7 +25,10 @@ export async function seedDemoHistory(store, passwordHash) {
         status: 'active',
         store: store._id,
         shift: shift._id,
-        weekOffs: [0],
+        weekOffs: [],
+        maxBreaks: 2,
+        joiningDate: first,
+        payrollType: 'payroll',
         passwordHash,
         createdAt: new Date(`${first}T00:00:00+05:30`),
         updatedAt: new Date(),
@@ -36,13 +39,15 @@ export async function seedDemoHistory(store, passwordHash) {
   if (
     employee.name !== 'Demo History Employee' ||
     employee.role !== 'employee' ||
-    String(employee.store) !== String(store._id) ||
-    String(employee.shift) !== String(shift._id)
+    String(employee.store) !== String(store._id)
   ) {
     throw Error(
       'HIST001 already belongs to a different account. Use a separate local demo database.',
     );
   }
+  // Only this verified synthetic account is eligible for automatic demo-only backfill.
+  await User.updateOne({ _id: employee._id, joiningDate: { $exists: false } }, { $set: { joiningDate: first } });
+  await User.updateOne({ _id: employee._id, payrollType: { $exists: false } }, { $set: { payrollType: 'payroll' } });
   const manager = await User.findOne({ employeeId: 'MGR001', role: 'manager', store: store._id });
   if (!manager) throw Error('Demo history requires the seeded store manager.');
   // Never manufacture a check-in for an absent employee: the calendar derives "No check-in".
@@ -92,8 +97,8 @@ export async function seedDemoHistory(store, passwordHash) {
         $setOnInsert: {
           employee: employee._id,
           day,
-          checkIn: instant(status === 'late' ? '09:30' : '09:00'),
-          checkOut: instant(status === 'half-day' ? '13:30' : '18:00'),
+          checkIn: instant(status === 'late' ? '10:30' : '10:00'),
+          checkOut: instant(status === 'half-day' ? '13:30' : '19:00'),
           breaks: status === 'half-day' ? [] : [{ start: instant('13:00'), end: instant('13:30') }],
           inStore: store._id,
           outStore: store._id,
@@ -102,6 +107,7 @@ export async function seedDemoHistory(store, passwordHash) {
           shiftSnapshot: shiftSnapshot(shift),
           maxBreaks: 2,
           classification: status,
+          lateArrival: status === 'late',
           active: false,
           source: 'manual',
           manualBy: manager._id,

@@ -4,7 +4,7 @@
  * competing requests. Check model/service rules before changing this file.
  */
 
-import { Attendance, Shift, Store, User } from '../models.js';
+import { Attendance, Store, User } from '../models.js';
 import {
   CLASSIFICATIONS,
   DAY_MS,
@@ -15,6 +15,7 @@ import {
   parseInstant,
   validAttendanceTimes,
   workedMinutes,
+  dailyCutoff, isLate, DAILY_BREAK_LIMIT,
 } from '../rules.js';
 import { assertManaged, fail, scope } from '../security.js';
 import { compressSelfie } from '../services/selfieService.js';
@@ -28,11 +29,14 @@ import {
   storeSnapshot,
 } from '../services/attendanceService.js';
 import { geo } from '../services/geofenceService.js';
+import { commonShift } from '../services/shiftService.js';
+import { closeOverdueAttendance } from '../services/autoCheckout.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
 import { objectId, trim } from '../utils/input.js';
 
 /** Prefer an open attendance over today's closed record, including overnight. */
 export const getCurrentAttendance = async (req, res) => {
+  await closeOverdueAttendance(new Date(), req.user._id);
   const attendance = await populateAttendance(
     Attendance.findOne({
       employee: req.user._id,
@@ -47,12 +51,15 @@ export const getCurrentAttendance = async (req, res) => {
 export const checkIn = async (req, res) => {
   const now = new Date();
   const day = dayKey(now);
+  if ((req.user.joiningDate && day < req.user.joiningDate) || (req.user.leavingDate && day > req.user.leavingDate))
+    fail(403, 'Attendance is outside your recorded employment dates.');
+  await closeOverdueAttendance(now, req.user._id);
+  if (now >= dailyCutoff(day)) fail(409, 'Daily attendance has closed. Check in tomorrow.');
   if (await Attendance.exists({ employee: req.user._id, $or: [{ active: true }, { day }] })) {
     fail(409, 'You already checked in or have an open attendance record.');
   }
   // Read the assigned shift at check-in, then save a snapshot so later edits do not change history.
-  const shift = await Shift.findById(req.user.shift);
-  if (!shift) fail(400, 'Ask admin to assign a shift.');
+  const shift = await commonShift();
   // Reject out-of-range GPS before spending resources decoding the image.
   const match = await geo(req.body);
   const selfie = await compressSelfie(req.body.selfie);
@@ -67,7 +74,9 @@ export const checkIn = async (req, res) => {
     inAccuracy: req.body.accuracy,
     shiftSnapshot: shiftSnapshot(shift),
     // Nullish coalescing preserves an explicit zero-break override; only null/undefined inherit the shift.
-    maxBreaks: req.user.maxBreaks ?? shift.maxBreaks,
+    maxBreaks: DAILY_BREAK_LIMIT,
+    lateArrival: isLate(now),
+    classification: isLate(now) ? 'late' : 'present',
     selfie,
     selfieExpiresAt: new Date(+now + RETENTION_DAYS * DAY_MS),
   });
@@ -80,7 +89,9 @@ export const startBreak = async (req, res) => {
   if (!canStartBreak(attendance.breaks, attendance.maxBreaks))
     fail(409, 'Break limit reached or a break is already open.');
   // Embed breaks in the same document so concurrency checks cover attendance and break state together.
-  attendance.breaks.push({ start: new Date() });
+  const now = new Date();
+  if (now >= dailyCutoff(attendance.day)) fail(409, 'Daily attendance has closed. Refresh your attendance.');
+  attendance.breaks.push({ start: now });
   if (!validAttendanceTimes(attendance.checkIn, null, attendance.breaks))
     fail(409, 'Attendance times conflict. Ask your manager to review.');
   await attendance.save(); // A competing save produces a VersionError -> HTTP 409.
@@ -91,7 +102,13 @@ export const endBreak = async (req, res) => {
   const attendance = await openAttendance(req);
   const activeBreak = attendance.breaks.find((b) => !b.end);
   if (!activeBreak) fail(409, 'No open break.');
-  activeBreak.end = new Date();
+  const match = await geo(req.body);
+  const now = new Date();
+  if (now >= dailyCutoff(attendance.day)) fail(409, 'Daily attendance has closed. Refresh your attendance.');
+  activeBreak.end = now;
+  activeBreak.endStore = match.store._id;
+  activeBreak.endDistance = match.distance;
+  activeBreak.endAccuracy = req.body.accuracy;
   if (!validAttendanceTimes(attendance.checkIn, null, attendance.breaks))
     fail(409, 'Attendance times conflict. Ask your manager to review.');
   await attendance.save();
@@ -106,6 +123,8 @@ export const checkOut = async (req, res) => {
   const now = new Date();
   if (!validAttendanceTimes(attendance.checkIn, now, attendance.breaks, now))
     fail(409, 'Attendance times conflict. Ask your manager to review.');
+  if (now >= dailyCutoff(attendance.day)) fail(409, 'Daily attendance has closed. Refresh your attendance.');
+  attendance.checkoutType = 'manual';
   attendance.checkOut = now;
   attendance.originalCheckOut ??= now;
   attendance.outStore = match.store._id;
@@ -218,7 +237,7 @@ export const createManualAttendance = async (req, res) => {
   ) {
     fail(409, 'These times overlap another attendance record. Resolve it first.');
   }
-  const shift = await Shift.findById(user.shift);
+  const shift = await commonShift();
   await Attendance.create({
     employee: user._id,
     day,
@@ -229,7 +248,7 @@ export const createManualAttendance = async (req, res) => {
     inStoreSnapshot: storeSnapshot(store),
     outStoreSnapshot: storeSnapshot(store),
     shiftSnapshot: shiftSnapshot(shift),
-    maxBreaks: user.maxBreaks ?? shift?.maxBreaks ?? 0,
+    maxBreaks: DAILY_BREAK_LIMIT,
     classification,
     active: false,
     source: 'manual',

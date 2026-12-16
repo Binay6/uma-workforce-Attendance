@@ -21,8 +21,6 @@ const LABELS = {
   present: 'Present',
   late: 'Late',
   'half-day': 'Half-day',
-  absent: 'Absent',
-  missing: 'No check-in',
   leave: 'Leave',
   holiday: 'Holiday',
   'week-off': 'Week-off',
@@ -39,8 +37,7 @@ function CalendarTotals({ title, days }) {
     elapsed: 'Dates through today',
     attended: 'Attended (incl. late)',
     halfDay: 'Half-day',
-    absent: 'Confirmed absent',
-    missing: 'No check-in',
+    late: 'Late (overlapping)',
     leave: 'Approved leave',
     holiday: 'Holiday',
     weekOff: 'Week-off',
@@ -102,6 +99,9 @@ export function AttendanceCalendar({ call, me, revision }) {
   const selected = monthRows.find((day) => day.day === selectedDay);
   const blanks = new Date(`${month}-01T00:00:00Z`).getUTCDay();
   const monthLabel = monthName(month);
+  const totals = summarizeDays(monthRows, today());
+  const counts = { present: totals.attended, late: totals.late, 'half-day': totals.halfDay, leave: totals.leave, holiday: totals.holiday, 'week-off': totals.weekOff };
+  const clock = value => value ? new Date(value).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '—';
   // Refresh while the screen is visible; never change records from this read-only view.
   useEffect(() => {
     if (!chosen) return;
@@ -227,8 +227,7 @@ export function AttendanceCalendar({ call, me, revision }) {
         </Empty>
       ) : (
         <>
-          <CalendarTotals title={`${quarter} summary`} days={resource.data} />
-          <CalendarTotals title={`${monthLabel} summary`} days={monthRows} />
+         
           <div className="calendar-grid" aria-label={`Attendance for ${monthLabel}`}>
             {WEEKDAYS.map((day) => (
               <div className="calendar-weekday" key={day}>
@@ -248,21 +247,23 @@ export function AttendanceCalendar({ call, me, revision }) {
                 onClick={() => setSelectedDay(day.day)}
               >
                 <strong>{Number(day.day.slice(-2))}</strong>
-                <span>{LABELS[day.status]}</span>
+                <span>{LABELS[day.status] ?? 'Not determined'}{day.late && day.status !== 'late' ? ' · Late' : ''}</span>
+                {day.attendance && <div className="calendar-times"><span>In {clock(day.attendance.checkIn)}</span><span>Out {clock(day.attendance.checkOut)}{day.attendance.checkoutType === 'automatic' ? ' Auto' : ''}</span></div>}
               </button>
             ))}
           </div>
           <div className="calendar-legend" aria-label="Calendar status legend">
             {Object.entries(LABELS).map(([status, label]) => (
               <span className={`calendar-${status}`} key={status}>
-                {label}
+                {label}{counts[status] !== undefined ? `: ${counts[status]}` : ''}
               </span>
             ))}
           </div>
+             <CalendarTotals title={`${quarter} summary`} days={resource.data} />
+          <CalendarTotals title={`${monthLabel} summary`} days={monthRows} />
+
           <p className="muted">
-            No check-in means the expected shift has ended without a record; it is not a final
-            manager classification. Historical schedule estimates use the current assigned shift and
-            week-offs.
+            Completed eligible days without attendance become week-offs. Late is an overlapping count. Automatic checkout hours require review.
           </p>
           {selected && (
             <div className="editor" aria-live="polite">
@@ -275,13 +276,14 @@ export function AttendanceCalendar({ call, me, revision }) {
                   <dt>Check-in</dt>
                   <dd>{time(selected.attendance.checkIn)}</dd>
                   <dt>Check-out</dt>
-                  <dd>{time(selected.attendance.checkOut)}</dd>
+                  <dd>{time(selected.attendance.checkOut)} {selected.attendance.checkoutType === 'automatic' ? '(Automatic · review required)' : ''}</dd>
+                  <dt>Total break</dt><dd>{selected.attendance.breakMinutes} min</dd>
                   <dt>Breaks</dt>
                   <dd>
                     {selected.attendance.breaks.length
                       ? selected.attendance.breaks.map((item, index) => (
                           <div key={index}>
-                            {time(item.start)} – {item.end ? time(item.end) : 'Ongoing'}
+                            {time(item.start)} – {item.end ? time(item.end) : 'Ongoing'} {item.end ? `(${Math.round((new Date(item.end)-new Date(item.start))/60000)} min)` : ''} {item.autoClosed ? 'System closed' : ''}
                           </div>
                         ))
                       : 'None'}

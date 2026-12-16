@@ -48,8 +48,8 @@ test('checkout cannot leave an open break or be in the future', () => {
 });
 
 test('geofence uses raw distance and excludes disabled stores', () => {
-  const lng = ((100.1 / 6371000) * 180) / Math.PI;
-  assert.ok(distanceMeters(0, 0, 0, lng) > 100);
+  const lng = ((150.1 / 6371000) * 180) / Math.PI;
+  assert.ok(distanceMeters(0, 0, 0, lng) > 150);
   assert.equal(findStore([{ lat: 0, lng }], 0, 0), null);
   assert.equal(findStore([{ lat: 0, lng: 0, active: false }], 0, 0), null);
   assert.equal(

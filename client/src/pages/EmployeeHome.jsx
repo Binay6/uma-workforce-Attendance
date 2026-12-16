@@ -79,7 +79,7 @@ export function EmployeeHome({ call, me, current: cur }) {
   const act = (type) =>
     a.run(async () => {
       // Only check-in and checkout need fresh GPS; break actions use the active attendance record.
-      const body = ['check-in', 'check-out'].includes(type) ? await gps() : {};
+      const body = ['check-in', 'check-out', 'break-end'].includes(type) ? await gps() : {};
       if (type === 'check-in') {
         if (!selfie) throw Error('Capture a selfie first.');
         body.selfie = selfie;
@@ -124,7 +124,7 @@ export function EmployeeHome({ call, me, current: cur }) {
       </div>
       <Panel
         title="Mark attendance"
-        subtitle="Check in and out within 100 m of an authorized store."
+        subtitle="Check in, check out and end breaks within 150 m of an authorized store."
       >
         <Notice message={a.message || (cur.error ? { error: true, text: cur.error } : null)} />
         {!cur.loaded ? (
@@ -205,11 +205,12 @@ export function EmployeeHome({ call, me, current: cur }) {
       {record?.breaks?.length > 0 && (
         <Panel title="Today's breaks">
           <Table
-            headers={['Start', 'End']}
-            rows={record.breaks.map((b) => [time(b.start), time(b.end)])}
+            headers={['Start', 'End', 'Duration']}
+            rows={record.breaks.map((b) => [time(b.start), b.autoClosed ? `${time(b.end)} (system closed)` : time(b.end), b.end ? `${Math.round((new Date(b.end)-new Date(b.start))/60000)} min` : 'Ongoing'])}
           />
         </Panel>
       )}
+      {record?.needsReview && <p className="muted">Automatic checkout at {time(record.checkOut)}; recorded hours require review.</p>}
       <Profile me={me} />
     </>
   );

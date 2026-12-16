@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { Attendance, Holiday, Request, Store, Shift, User } from './models.js';
 import { seedDemoHistory } from './services/demoHistory.js';
+import { dayKey } from './rules.js';
 if (process.env.DEMO_SEED !== 'true' || process.env.NODE_ENV === 'production')
   throw Error('Demo seed disabled.');
 await mongoose.connect(process.env.MONGO_URI);
@@ -16,8 +17,9 @@ try {
     [Store, Shift, User, Attendance, Holiday, Request].map((model) => model.init()),
   );
   const shift = await Shift.findOneAndUpdate(
-    { name: 'Demo day shift' },
-    { $setOnInsert: { name: 'Demo day shift', start: '00:00', end: '23:59', maxBreaks: 2 } },
+    { commonKey: 'workforce' },
+    // This closing time is a demo fixture only; production admin sets its own normal closing time.
+    { $setOnInsert: { name: 'Common shift', commonKey: 'workforce', start: '10:00', end: '19:00', maxBreaks: 2 } },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
   // These demo city coordinates are placeholders, not the actual ten Uma store locations.
@@ -69,6 +71,10 @@ try {
           store,
           shift: shift._id,
           status: 'active',
+          maxBreaks: 2,
+          weekOffs: [],
+          payrollType: 'payroll',
+          joiningDate: dayKey(),
           passwordHash: await bcrypt.hash('UmaDemo@123', 12),
         },
       },

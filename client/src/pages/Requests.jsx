@@ -4,7 +4,7 @@
  * does not rewrite attendance.
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Badge, Notice, Panel, Table } from '../components/ui.jsx';
 import { json, today } from '../api.js';
 import { useAction } from '../hooks/useAction.js';
@@ -19,6 +19,9 @@ export function Requests({ call, me }) {
     [to, setTo] = useState(today()),
     [reason, setReason] = useState(''),
     [notes, setNotes] = useState({});
+  const staff = me.role !== 'employee';
+  const [history,setHistory] = useState(false);
+  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==='visible')r.reload()},10000);return()=>clearInterval(id)},[r.reload]);
   return (
     <>
       {me.role === 'employee' && (
@@ -29,7 +32,7 @@ export function Requests({ call, me }) {
               a.run(async () => {
                 const result = await call(
                   '/requests',
-                  json('POST', { kind, from, to: kind === 'correction' ? from : to, reason }),
+                  json('POST', { kind, from, to: ['correction','half-day'].includes(kind) ? from : to, reason }),
                 );
                 setReason('');
                 await r.reload();
@@ -43,7 +46,7 @@ export function Requests({ call, me }) {
                 <select value={kind} onChange={(e) => setKind(e.target.value)}>
                   <option value="leave">Leave</option>
                   <option value="correction">Attendance correction</option>
-                  <option value="week-off">Week-off request</option>
+                  <option value="half-day">Half-day request</option>
                 </select>
               </label>
               <label>
@@ -58,7 +61,7 @@ export function Requests({ call, me }) {
                   }}
                 />
               </label>
-              {kind !== 'correction' && (
+              {!['correction','half-day'].includes(kind) && (
                 <label>
                   To
                   <input
@@ -88,7 +91,7 @@ export function Requests({ call, me }) {
       )}
       <Panel
         title="Requests"
-        subtitle="Approval is handled by the employee's assigned store manager."
+        subtitle="Either the assigned store manager or an admin may decide."
         action={
           <button className="secondary" onClick={r.reload}>
             Refresh
@@ -96,6 +99,7 @@ export function Requests({ call, me }) {
         }
       >
         <Notice message={a.message || (r.error ? { error: true, text: r.error } : null)} />
+        {staff && <button className="secondary" onClick={()=>setHistory(!history)}>{history?'Show pending':'Show history'}</button>}
         <Table
           headers={[
             'Employee',
@@ -103,16 +107,16 @@ export function Requests({ call, me }) {
             'Dates',
             'Reason',
             'Status',
-            'Review note',
-            ...(me.role === 'manager' ? ['Decision'] : []),
+            'Review note', 'Reviewed by',
+            ...(staff ? ['Decision'] : []),
           ]}
-          rows={r.data.map((x) => [
+          rows={r.data.filter(x=>!staff||(history?x.status!=='pending':x.status==='pending')).map((x) => [
             x.employee?.name,
             x.kind,
             `${x.from} – ${x.to}`,
             x.reason,
             <Badge>{x.status}</Badge>,
-            x.status === 'pending' && me.role === 'manager' ? (
+            x.status === 'pending' && staff ? (
               <input
                 value={notes[x._id] || ''}
                 placeholder="Decision note"
@@ -121,7 +125,8 @@ export function Requests({ call, me }) {
             ) : (
               x.reviewNote
             ),
-            ...(me.role === 'manager'
+            x.reviewedBy?.name || '—',
+            ...(staff
               ? [
                   x.status === 'pending' ? (
                     <div className="actions">

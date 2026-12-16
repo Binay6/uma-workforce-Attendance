@@ -28,7 +28,10 @@ const attendanceSchema = new mongoose.Schema(
     outDistance: Number,
     inAccuracy: Number,
     outAccuracy: Number,
-    breaks: [{ start: Date, end: Date }],
+    breaks: [{ start: Date, end: Date, autoClosed: Boolean, endStore: { type: ObjectId, ref: 'Store' }, endDistance: Number, endAccuracy: Number }],
+    checkoutType: { type: String, enum: ['manual', 'automatic'] },
+    needsReview: { type: Boolean, default: false },
+    lateArrival: Boolean,
     // Snapshot the allowance so changing a shift cannot change an open session.
     maxBreaks: { type: Number, required: true },
     active: { type: Boolean, default: true },

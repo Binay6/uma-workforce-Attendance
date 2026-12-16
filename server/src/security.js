@@ -50,7 +50,7 @@ export const roles =
       : next(new HttpError(403, 'You do not have permission.'));
 
 /** Explicit allowlist: never serialize a full User document with private fields. */
-export function publicUser(u) {
+export function publicUser(u, privateFields = false) {
   return {
     _id: u._id,
     employeeId: u.employeeId,
@@ -60,7 +60,12 @@ export function publicUser(u) {
     store: u.store,
     shift: u.shift,
     maxBreaks: u.maxBreaks,
-    weekOffs: u.weekOffs,
+    weekOffs: u.weekOffs, // Legacy API compatibility during migration.
+    designation: u.designation,
+    payrollType: u.payrollType,
+    joiningDate: u.joiningDate,
+    leavingDate: u.leavingDate,
+    ...(privateFields === true ? { gender: u.gender, birthDate: u.birthDate, mobile: u.mobile } : {}),
   };
 }
 

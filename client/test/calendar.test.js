@@ -33,11 +33,10 @@ test('quarter and month totals include today but exclude upcoming holidays and l
     elapsed: 10,
     attended: 2,
     halfDay: 1,
-    absent: 1,
-    missing: 1,
+    late: 1,
     leave: 1,
     holiday: 1,
-    weekOff: 1,
+    weekOff: 3,
     pending: 2,
   });
   assert.equal(summarizeDays(days, '2026-11-30').elapsed, 0);
