@@ -1,7 +1,7 @@
 name: Uma v1.3 validation
 on:
   push:
-    branches: ['release/v1.3.0']
+    branches: ['release/v1.3.0', 'feature/v1.3-password-recovery']
 permissions:
   contents: read
 jobs:
