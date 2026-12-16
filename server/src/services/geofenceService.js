@@ -5,7 +5,7 @@
  */
 
 import { Store } from '../models.js';
-import { coordinates, findStore } from '../rules.js';
+import { coordinates, findStore, RADIUS, GPS_ACCURACY_LIMIT } from '../rules.js';
 import { fail } from '../utils/errors.js';
 
 /** Trust only finite coordinates and a GPS accuracy within the allowed limit; match the nearest active store within 100 metres. */
@@ -16,10 +16,10 @@ export async function geo(body) {
     typeof accuracy !== 'number' ||
     !Number.isFinite(accuracy) ||
     accuracy < 0 ||
-    accuracy > 160
+    accuracy > GPS_ACCURACY_LIMIT
   )
-    fail(400, 'Get a fresh GPS fix with accuracy within 100 m.');
+    fail(400, `Get a fresh GPS fix with accuracy within ${GPS_ACCURACY_LIMIT} m.`);
   const nearest = findStore(await Store.find({ active: true }), lat, lng);
-  if (!nearest) fail(403, 'You are outside the 100 m radius of all authorized stores.');
+  if (!nearest) fail(403, `You are outside the ${RADIUS} m radius of all authorized stores.`);
   return nearest;
 }

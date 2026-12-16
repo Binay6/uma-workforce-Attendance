@@ -1,180 +1,110 @@
-/**
- * FILE GUIDE: Staff employee directory. Admins edit assignments and approval status; managers have a
- * restricted read-only view. Change account policies in usersController.js, not only in this
- * form.
+/** Staff directory. Managers only review their store's registrations.
+ * Admin-only detail, creation and edit endpoints enforce access on the server.
  */
-
 import React, { useState } from 'react';
 import { Badge, Notice, Panel, Table } from '../components/ui.jsx';
-import { DAYS, id } from '../utils/display.js';
+import { id } from '../utils/display.js';
 import { json } from '../api.js';
 import { useAction } from '../hooks/useAction.js';
 import { useLoad } from '../hooks/useLoad.js';
 
-/** Admin assigns a role, store, shift, status and optional employee break override. Managers see only their store. */
+const empty = { employeeId: '', name: '', gender: '', birthDate: '', mobile: '',
+  joiningDate: '', leavingDate: '', designation: '', payrollType: '', store: '',
+  role: 'employee', status: 'active', password: '' };
+
 export function Employees({ call, me }) {
-  const r = useLoad(call, '/users'),
-    stores = useLoad(call, '/stores'),
-    shifts = useLoad(call, '/shifts'),
-    a = useAction();
+  const r = useLoad(call, '/users'), stores = useLoad(call, '/stores'), a = useAction();
   const [f, setF] = useState(null);
+  const isAdmin = me.role === 'admin';
+  function field(key, value) { setF(old => ({ ...old, [key]: value })); }
   function edit(x) {
-    setF({ ...x, store: id(x.store), shift: id(x.shift), maxBreaks: x.maxBreaks ?? '' });
+    a.run(async () => {
+      const details = await call('/users/' + x._id);
+      setF({ ...empty, ...details, store: id(details.store) || '' });
+      return 'Employee details loaded.';
+    });
+  }
+  function decide(x, decision) {
+    if (!window.confirm((decision === 'approve' ? 'Approve ' : 'Reject ') + x.name + '?')) return;
+    a.run(async () => {
+      await call('/users/' + x._id + '/registration-decision', json('POST', { decision }));
+      setF(null);
+      await r.reload();
+      return 'Registration ' + (decision === 'approve' ? 'approved.' : 'rejected.');
+    });
+  }
+  function save(e) {
+    e.preventDefault();
+    a.run(async () => {
+      // Legacy accounts may lack new fields. An edit sends populated fields only;
+      // the server enforces complete fields on new registrations and creations.
+      const payload = { role: f.role, store: f.store || null };
+      for (const key of ['name','gender','birthDate','mobile','joiningDate','designation','payrollType']) {
+        if (!f._id || f[key]) payload[key] = f[key] || '';
+      }
+      if (f._id) {
+        payload.status = f.status;
+        payload.leavingDate = f.leavingDate || null;
+        await call('/users/' + f._id, json('PATCH', payload));
+      } else {
+        await call('/users', json('POST', { ...payload, employeeId: f.employeeId, password: f.password }));
+      }
+      setF(null);
+      await r.reload();
+      return 'Employee saved.';
+    });
   }
   return (
-    <Panel
-      title="Employee directory"
-      subtitle="Approve registrations, assign stores and shifts, and configure individual break limits."
-      action={
-        <button className="secondary" onClick={r.reload}>
-          Refresh
-        </button>
-      }
-    >
-      <Notice
-        message={
-          a.message ||
-          ([r, stores, shifts].find((x) => x.error)
-            ? { error: true, text: [r, stores, shifts].find((x) => x.error).error }
-            : null)
-        }
-      />
-      <Table
-        headers={[
-          'ID',
-          'Name',
-          'Role',
-          'Store',
-          'Shift',
-          'Week-offs',
-          'Status',
-          ...(me.role === 'admin' ? ['Action'] : []),
-        ]}
-        rows={r.data.map((x) => [
-          x.employeeId,
-          x.name,
-          x.role,
-          x.store?.name,
-          x.shift?.name,
-          x.weekOffs?.map((d) => DAYS[d]).join(', '),
-          <Badge>{x.status}</Badge>,
-          ...(me.role === 'admin'
-            ? [
-                x.role === 'admin' ? (
-                  '—'
-                ) : (
-                  <button className="small" onClick={() => edit(x)}>
-                    Manage
-                  </button>
-                ),
-              ]
-            : []),
-        ])}
-      />
-      {f && (
-        <form
-          className="editor"
-          onSubmit={(e) => {
-            e.preventDefault();
-            a.run(async () => {
-              await call(
-                '/users/' + f._id,
-                json('PATCH', {
-                  role: f.role,
-                  status: f.status,
-                  store: f.store || null,
-                  shift: f.shift || null,
-                  maxBreaks: f.maxBreaks === '' ? null : Number(f.maxBreaks),
-                  weekOffs: f.weekOffs,
-                }),
-              );
-              setF(null);
-              await r.reload();
-              return 'Employee updated.';
-            });
-          }}
-        >
-          <h3>Manage {f.name}</h3>
-          <div className="formrow">
-            <label>
-              Role
-              <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-                <option>employee</option>
-                <option>manager</option>
-              </select>
-            </label>
-            <label>
-              Status
-              <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
-                {['pending', 'active', 'disabled'].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Assigned store
-              <select value={f.store} onChange={(e) => setF({ ...f, store: e.target.value })}>
-                <option value="">Select store</option>
-                {stores.data
-                  .filter((s) => s.active)
-                  .map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Shift
-              <select value={f.shift} onChange={(e) => setF({ ...f, shift: e.target.value })}>
-                <option value="">Select shift</option>
-                {shifts.data.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Break override (blank = shift)
-              <input
-                type="number"
-                min="0"
-                max="20"
-                value={f.maxBreaks}
-                onChange={(e) => setF({ ...f, maxBreaks: e.target.value })}
-              />
-            </label>
-          </div>
-          <div className="weekdays">
-            {DAYS.map((d, i) => (
-              <label key={d} className="check">
-                <input
-                  type="checkbox"
-                  checked={f.weekOffs.includes(i)}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      weekOffs: e.target.checked
-                        ? [...f.weekOffs, i]
-                        : f.weekOffs.filter((x) => x !== i),
-                    })
-                  }
-                />
-                {d}
-              </label>
-            ))}
-          </div>
+    <Panel title="Employee directory" subtitle={isAdmin ? 'Manage employee accounts and registration decisions.' : 'Review your assigned store registrations.'}
+      action={<div className="actions">
+        <button className="secondary" onClick={r.reload}>Refresh</button>
+        {isAdmin && <button className="primary" disabled={a.busy} onClick={() => setF({ ...empty })}>Add employee</button>}
+      </div>}>
+      <Notice message={a.message || ([r, stores].find(x => x.error) ? { error: true, text: [r, stores].find(x => x.error).error } : null)} />
+      <Table headers={['ID', 'Name', 'Designation', 'Role', 'Store', 'Payroll', 'Joined', 'Left', 'Status', 'Action']}
+        rows={r.data.map(x => [
+          x.employeeId, x.name, x.designation || '—', x.role, x.store?.name || '—',
+          x.payrollType || '—', x.joiningDate || '—', x.leavingDate || '—', <Badge>{x.status}</Badge>,
           <div className="actions">
-            <button className="primary" disabled={a.busy}>
-              Save employee
-            </button>
-            <button type="button" className="secondary" onClick={() => setF(null)}>
-              Cancel
-            </button>
+            {x.role === 'employee' && x.status === 'pending' && <>
+              <button className="small" disabled={a.busy} onClick={() => decide(x, 'approve')}>Approve</button>
+              <button className="secondary small" disabled={a.busy} onClick={() => decide(x, 'reject')}>Reject</button>
+            </>}
+            {isAdmin && x.role !== 'admin' && <button className="small" disabled={a.busy} onClick={() => edit(x)}>Manage</button>}
           </div>
-        </form>
-      )}
+        ])} />
+      {isAdmin && f && <form className="editor" onSubmit={save}>
+        <h3>{f._id ? 'Manage ' + f.name : 'Add employee'}</h3>
+        <div className="formrow">
+          <label>Employee ID<input required disabled={!!f._id} value={f.employeeId} onChange={e => field('employeeId', e.target.value)} /></label>
+          <label>Full name<input required value={f.name} onChange={e => field('name', e.target.value)} /></label>
+          <label>Gender<select required={!f._id} value={f.gender || ''} onChange={e => field('gender', e.target.value)}>
+            <option value="">Select</option>
+            {['Female','Male','Other','Prefer not to say'].map(x => <option key={x}>{x}</option>)}
+          </select></label>
+          <label>Date of birth<input required={!f._id} type="date" value={f.birthDate || ''} onChange={e => field('birthDate', e.target.value)} /></label>
+          <label>Mobile<input required={!f._id} type="tel" value={f.mobile || ''} onChange={e => field('mobile', e.target.value)} /></label>
+          <label>Joining date<input required={!f._id} type="date" value={f.joiningDate || ''} onChange={e => field('joiningDate', e.target.value)} /></label>
+          {f._id && <label>Leaving date<input type="date" value={f.leavingDate || ''} onChange={e => field('leavingDate', e.target.value)} /></label>}
+          <label>Designation<input required={!f._id} value={f.designation || ''} onChange={e => field('designation', e.target.value)} /></label>
+          <label>Payroll type<select required={!f._id} value={f.payrollType || ''} onChange={e => field('payrollType', e.target.value)}>
+            <option value="">Select</option><option value="payroll">Payroll</option><option value="non-payroll">Non-payroll</option>
+          </select></label>
+          <label>Role<select disabled={f.status === 'pending'} value={f.role} onChange={e => field('role', e.target.value)}>
+            <option value="employee">Employee</option><option value="manager">Manager</option>
+          </select></label>
+          {f._id && <label>Status<select value={f.status} onChange={e => field('status', e.target.value)}>
+            {(f.status === 'pending' ? ['pending'] : ['active','disabled']).map(x => <option key={x}>{x}</option>)}
+          </select></label>}
+          <label>Assigned store<select required={f.status === 'active' || !f._id} value={f.store} onChange={e => field('store', e.target.value)}>
+            <option value="">Select store</option>{stores.data.filter(s => s.active || s._id === f.store).map(s => <option key={s._id} value={s._id}>{s.name}{s.active ? '' : ' (inactive)'}</option>)}
+          </select></label>
+          {!f._id && <label>Initial password<input required minLength={12} type="password" autoComplete="new-password" value={f.password} onChange={e => field('password', e.target.value)} /></label>}
+        </div>
+        <p className="muted">New accounts use the configured common shift and two breaks. Pending registrations must be decided separately.</p>
+        <div className="actions"><button className="primary" disabled={a.busy}>Save employee</button>
+          <button type="button" className="secondary" onClick={() => setF(null)}>Cancel</button></div>
+      </form>}
     </Panel>
   );
 }

@@ -19,7 +19,18 @@ const userSchema = new mongoose.Schema(
     shift: { type: ObjectId, ref: 'Shift' },
     // null inherits the shift default; zero is a valid employee-specific override.
     maxBreaks: { type: Number, min: 0, max: 20, default: null },
+    // Kept for legacy compatibility until all schedule consumers are migrated.
     weekOffs: { type: [Number], default: [0] },
+    gender: String,
+    birthDate: String,
+    mobile: String,
+    designation: String,
+    payrollType: { type: String, enum: ['payroll', 'non-payroll'] },
+    joiningDate: String,
+    leavingDate: String,
+    registrationReviewedBy: { type: ObjectId, ref: 'User' },
+    registrationReviewedAt: Date,
+    employeeHistory: [{ by: { type: ObjectId, ref: 'User' }, at: Date, action: String, fields: [String] }],
     // Only the latest location is retained. The attendance link prevents an old
     // position from being exposed again when a new attendance session is opened.
     location: {

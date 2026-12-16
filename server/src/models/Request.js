@@ -10,7 +10,7 @@ const ObjectId = mongoose.Schema.Types.ObjectId;
 const requestSchema = new mongoose.Schema(
   {
     employee: { type: ObjectId, ref: 'User', required: true },
-    kind: { type: String, enum: ['leave', 'correction', 'week-off'], required: true },
+    kind: { type: String, enum: ['leave', 'correction', 'week-off', 'half-day'], required: true },
     from: { type: String, required: true },
     to: { type: String, required: true },
     reason: { type: String, required: true },

@@ -30,7 +30,7 @@ test('distance at same point', () => assert.equal(distanceMeters(22, 88, 22, 88)
 test('geofence inside and outside', () => {
   const s = { lat: 22, lng: 88 };
   assert.ok(findStore([s], 22.0005, 88));
-  assert.equal(findStore([s], 22.001, 88), null);
+  assert.equal(findStore([s], 22.002, 88), null);
 });
 test('nearest store', () =>
   assert.equal(

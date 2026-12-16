@@ -33,12 +33,12 @@ export async function getCalendar(req, res) {
   // Select only calendar fields and fetch overlapping approved requests, including requests spanning months.
   const [attendance, requests, holidays] = await Promise.all([
     Attendance.find({ employee: employeeId, day: { $gte: first, $lte: last } })
-      .select('day checkIn checkOut active classification breaks')
+      .select('day checkIn checkOut active classification breaks checkoutType needsReview lateArrival')
       .lean(),
     Request.find({
       employee: employeeId,
       status: 'approved',
-      kind: { $in: ['leave', 'week-off'] },
+      kind: { $in: ['leave', 'week-off', 'half-day'] },
       from: { $lte: last },
       to: { $gte: first },
     })

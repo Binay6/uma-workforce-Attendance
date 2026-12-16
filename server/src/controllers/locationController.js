@@ -3,11 +3,12 @@
  * writes. Staff monitoring exposes only allowed, fresh samples tied to open attendance.
  */
 
-import { Attendance, Shift, User } from '../models.js';
+import { Attendance, User } from '../models.js';
 import { coordinates, LOCATION_FRESH_MS, shiftActive } from '../rules.js';
 import { fail, scope } from '../security.js';
 import { clearEmployeeLocation, revisionCondition } from '../services/locationService.js';
 import { canMonitorLocations } from '../config.js';
+import { commonShift } from '../services/shiftService.js';
 
 /** Accept a foreground sample only during an open attendance and assigned shift.
  * The receiving server's timestamp and revision guard protect against older
@@ -18,7 +19,7 @@ export const updateLocation = async (req, res) => {
   if (!coordinates(lat, lng) || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1000) {
     fail(400, 'Invalid location.');
   }
-  const shift = await Shift.findById(req.user.shift);
+  const shift = await commonShift(false);
   if (!shiftActive(shift, receivedAt)) return res.status(204).end();
   const attendance = await Attendance.findOne({ employee: req.user._id, active: true }).select(
     '_id',
@@ -54,6 +55,7 @@ export const listLocations = async (req, res) => {
   if (!canMonitorLocations(req.user.role))
     fail(403, 'Location monitoring is restricted to authorized administrators.');
   const now = new Date();
+  const shift = await commonShift(false);
   const filter = await scope(req);
   const assigned = filter.employee ? { _id: filter.employee } : {};
   const users = await User.find({
@@ -75,7 +77,7 @@ export const listLocations = async (req, res) => {
     users
       .filter(
         (user) =>
-          shiftActive(user.shift, now) &&
+          shiftActive(shift, now) &&
           user.location?.attendanceId &&
           openByEmployee.get(String(user._id)) === String(user.location.attendanceId),
       )

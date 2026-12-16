@@ -19,6 +19,10 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
     [selected, setSelected] = useState(null),
     [image, setImage] = useState('');
   const [page, setPage] = useState(1);
+  const [reportType, setReportType] = useState('consolidated');
+  const [reportStore, setReportStore] = useState('');
+  const [payrollType, setPayrollType] = useState('');
+  const reportStores = useLoad(call, me.role === 'admin' ? '/stores' : null);
   const query = `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const r = useLoad(call, '/attendance' + query + `&page=${page}&limit=100`);
   const a = useAction();
@@ -34,14 +38,17 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
     [image],
   );
   async function download() {
-    const blob = await fetchBlob('/attendance/report.csv' + query, token),
+    const filters = new URLSearchParams({ type: reportType });
+    if (reportStore && me.role === 'admin') filters.set('store', reportStore);
+    if (payrollType) filters.set('payrollType', payrollType);
+    const blob = await fetchBlob('/attendance/report.xlsx' + query + '&' + filters, token),
       url = URL.createObjectURL(blob),
       link = document.createElement('a');
     link.href = url;
-    link.download = 'uma-attendance.csv';
+    link.download = 'uma-' + reportType + '-' + from + '-to-' + to + '.xlsx';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return 'CSV exported.';
+    return 'Excel report exported.';
   }
   return (
     <Panel
@@ -49,8 +56,8 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
       subtitle="Filter by date; managers can classify attendance manually."
       action={
         me.role !== 'employee' && (
-          <button className="secondary" disabled={a.busy} onClick={() => a.run(download)}>
-            Export CSV
+          <button className="secondary" disabled={a.busy || (me.role === 'admin' && reportType === 'store' && !reportStore)} onClick={() => a.run(download)}>
+            Export Excel
           </button>
         )
       }
@@ -86,7 +93,21 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           Refresh
         </button>
       </div>
-      <Notice message={a.message || (r.error ? { error: true, text: r.error } : null)} />
+      {me.role !== 'employee' && <div className="formrow">
+        <label>Report type<select value={reportType} onChange={e => setReportType(e.target.value)}>
+          <option value="consolidated">Consolidated detailed attendance</option>
+          <option value="payroll">Payroll attendance summary</option>
+          <option value="store">Store-wise detailed attendance</option>
+        </select></label>
+        {me.role === 'admin' && <label>Assigned store<select value={reportStore} onChange={e => setReportStore(e.target.value)}>
+          <option value="">All stores</option>
+          {reportStores.data.map(s => <option key={s._id} value={s._id}>{s.name}{s.active ? '' : ' (inactive)'}</option>)}
+        </select></label>}
+        <label>Payroll type<select value={payrollType} onChange={e => setPayrollType(e.target.value)}>
+          <option value="">All payroll types</option><option value="payroll">Payroll</option><option value="non-payroll">Non-payroll</option>
+        </select></label>
+      </div>}
+      <Notice message={a.message || ((r.error || reportStores.error) ? { error: true, text: r.error || reportStores.error } : null)} />
       <Table
         headers={[
           'Date',
@@ -104,9 +125,10 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           time(x.checkIn),
           time(x.checkOut),
           `${x.inStoreSnapshot?.name || x.inStore?.name || '—'} → ${x.outStoreSnapshot?.name || x.outStore?.name || '—'}`,
-          x.breaks.length,
+          <div>{x.breaks.length} break(s){x.breaks.map((b,i) => <small key={i} className="muted"> · {time(b.start)} → {b.end ? time(b.end) : 'Open'}{b.autoClosed ? ' (Auto)' : ''}</small>)}</div>,
           <div>
-            <Badge>{x.classification}</Badge>
+            <Badge>{x.classification === 'absent' ? 'week-off' : x.classification}</Badge>
+            {x.checkoutType === 'automatic' && <small className="muted"> · Auto checkout / review</small>}
             {x.source === 'manual' && <small className="muted"> · Manual</small>}
           </div>,
           ...(me.role !== 'employee'
@@ -128,7 +150,7 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
                   >
                     Selfie
                   </button>
-                  {me.role === 'manager' && (
+                  {me.role !== 'employee' && (
                     <button className="small" onClick={() => setSelected(x)}>
                       Classify / correct
                     </button>
@@ -171,7 +193,7 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           </button>
         </div>
       )}
-      {me.role === 'manager' && <ManualAttendance call={call} reload={reloadAfterEdit} />}
+      {me.role !== 'employee' && <ManualAttendance call={call} reload={reloadAfterEdit} />}
       {selected && (
         <AttendanceEdit
           key={selected._id}
