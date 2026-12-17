@@ -7,7 +7,7 @@
 // Pure, dependency-free business rules. Both controllers and automated tests
 // use these functions; no database or browser state is required here.
 export const RADIUS = 150;
-export const GPS_ACCURACY_LIMIT = 5001;
+export const GPS_ACCURACY_LIMIT = 160;
 export const SHIFT_START = '10:00';
 export const DAILY_BREAK_LIMIT = 2;
 export const RETENTION_DAYS = 45;
