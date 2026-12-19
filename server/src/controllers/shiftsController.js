@@ -13,11 +13,11 @@ async function saveCommonShift(body) {
   // Unique sparse marker prevents duplicate canonical shifts during concurrent saves.
   const shift = await Shift.findOneAndUpdate({ commonKey: 'workforce' },
     { $set: values, $setOnInsert: { commonKey: 'workforce' } },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true });
+    { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true });
   // Existing employee references remain useful to older clients. Do not touch former employees.
   // The attendance and tracking APIs also read the canonical record directly.
   await User.updateMany({ role: { $in: ['employee', 'manager'] }, status: { $in: ['active', 'pending'] } },
-    { $set: { shift: shift._id, maxBreaks: 2, weekOffs: [] }, $inc: { __v: 1 } });
+    { $set: { shift: shift._id, maxBreaks: 2 }, $inc: { __v: 1 } });
   return shift;
 }
 

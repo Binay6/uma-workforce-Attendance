@@ -19,7 +19,12 @@ export function reportEmployeeFilter(user, query, parseId) {
   if (!['admin', 'manager'].includes(user.role)) fail(403, 'Staff access required.');
   const type = query.type ?? 'consolidated';
   if (!REPORT_TYPES.includes(type)) fail(400, 'Invalid report type.');
-  const filter = { role: 'employee', status: { $in: ['active', 'disabled'] } };
+  //const filter = { role: 'employee', status: { $in: ['active', 'disabled'] } };
+  const filter = {
+    role: { $in: ['employee', 'manager'] },
+    status: { $in: ['active', 'disabled'] },
+  };
+  
   if (query.payrollType !== undefined && query.payrollType !== '') {
     if (!['payroll', 'non-payroll'].includes(query.payrollType)) fail(400, 'Invalid payroll type.');
     filter.payrollType = query.payrollType;
@@ -29,6 +34,7 @@ export function reportEmployeeFilter(user, query, parseId) {
     if (!user.store || (filter.store && String(filter.store) !== String(user.store)))
       fail(403, 'Store is outside your assigned scope.');
     filter.store = user.store;
+    filter.$or = [{ role: 'employee' }, { _id: user._id }];
   }
   if (type === 'store' && !filter.store) fail(400, 'Choose an assigned store.');
   return { type, filter };
@@ -44,7 +50,7 @@ function group(rows) {
   return map;
 }
 const label = { present: 'Full day', late: 'Full day / late', 'half-day': 'Half day',
-  leave: 'Leave', 'week-off': 'Week-off', holiday: 'Holiday', pending: 'Pending' };
+  leave: 'Leave', holiday: 'Holiday', pending: 'Pending' };
 const localTime = new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Kolkata',
   year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' });
 const time = value => {
@@ -59,7 +65,7 @@ export const DETAIL_HEADERS = ['Date','Employee ID','Name','Payroll type','Assig
   'Checkout type','Review needed','Break 1 start (IST)','Break 1 end (IST)','Break 1 minutes',
   'Break 2 start (IST)','Break 2 end (IST)','Break 2 minutes','Total break minutes','Net hours'];
 export const SUMMARY_HEADERS = ['Employee ID','Name','Payroll type','Assigned store',
-  'Full days','Half days','Late (overlapping)','Leave','Week-offs','Holidays','Pending days'];
+  'Full days','Half days','Late (overlapping)','Leave','Holidays','Pending days'];
 
 export function buildReport({type, days, employees, attendance, requests, holidays, now = new Date()}) {
   if (employees.length * days.length > MAX_REPORT_ROWS) fail(400, 'Choose a shorter range or filter by store.');
@@ -75,7 +81,7 @@ export function buildReport({type, days, employees, attendance, requests, holida
     if (type === 'payroll') {
       const count = status => eligible.filter(x => x.status === status).length;
       rows.push([...identity, count('present') + count('late'), count('half-day'),
-        eligible.filter(x => x.late).length, count('leave'), count('week-off'), count('holiday'), count('pending')]);
+        eligible.filter(x => x.late).length, count('leave'), count('holiday'), count('pending')]);
       continue;
     }
     for (const entry of eligible) {

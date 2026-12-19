@@ -15,7 +15,7 @@ import {
   parseInstant,
   validAttendanceTimes,
   workedMinutes,
-  dailyCutoff, isLate, DAILY_BREAK_LIMIT,
+  dailyCutoff, isLate, DAILY_BREAK_LIMIT, withinBusinessDay, attendanceClassification,
 } from '../rules.js';
 import { assertManaged, fail, scope } from '../security.js';
 import { compressSelfie } from '../services/selfieService.js';
@@ -198,7 +198,7 @@ export const exportAttendance = async (req, res) => {
       attendance.outStoreSnapshot?.name || attendance.outStore?.name,
       attendance.breaks.length,
       workedMinutes(attendance),
-      attendance.classification,
+      attendance.classification === 'absent' ? 'leave' : attendance.classification,
       attendance.source,
       attendance.managerNote,
     ]);
@@ -219,7 +219,12 @@ export const createManualAttendance = async (req, res) => {
   if (!note || !CLASSIFICATIONS.includes(classification))
     fail(400, 'Employee, store, classification and note required.');
   await assertManaged(req, employee);
-  const user = await User.findOne({ _id: employee, role: 'employee' });
+  //const user = await User.findOne({ _id: employee, role: 'employee' });
+  const user = await User.findOne({
+    _id: employee,
+    role: { $in: ['employee', 'manager'] },
+  });
+  
   const store = await Store.findOne({ _id: storeId, active: true });
   if (!user || !store) fail(400, 'Invalid employee or store.');
   const checkIn = parseInstant(req.body.checkIn);
@@ -227,6 +232,9 @@ export const createManualAttendance = async (req, res) => {
   if (!checkIn || !checkOut || !validAttendanceTimes(checkIn, checkOut))
     fail(400, 'Enter valid past attendance times with timezone.');
   const day = dayKey(checkIn);
+  if (!withinBusinessDay(checkIn, checkOut)) fail(400, 'Attendance must end by 11:59 PM IST on the same day.');
+  if ((user.joiningDate && day < user.joiningDate) || (user.leavingDate && day > user.leavingDate))
+    fail(400, 'Attendance is outside employment dates.');
   const requestId = await approvedCorrection(user._id, day);
   if (
     await Attendance.exists({
@@ -249,7 +257,8 @@ export const createManualAttendance = async (req, res) => {
     outStoreSnapshot: storeSnapshot(store),
     shiftSnapshot: shiftSnapshot(shift),
     maxBreaks: DAILY_BREAK_LIMIT,
-    classification,
+    classification: attendanceClassification(classification, checkIn),
+    lateArrival: isLate(checkIn),
     active: false,
     source: 'manual',
     manualBy: req.user._id,
@@ -263,8 +272,12 @@ export const createManualAttendance = async (req, res) => {
 export const getSelfie = async (req, res) => {
   const attendance = await Attendance.findById(req.params.id).select('+selfie');
   if (!attendance) fail(404, 'Attendance not found.');
-  await assertManaged(req, attendance.employee);
-  if (
+  // await assertManaged(req, attendance.employee);
+ await assertManaged(req, attendance.employee, {
+  allowSelf: true
+});
+ 
+ if (
     !attendance.selfie ||
     !attendance.selfieExpiresAt ||
     attendance.selfieExpiresAt <= new Date()
@@ -289,9 +302,10 @@ export const classifyAttendance = async (req, res) => {
     at: new Date(),
     note,
     previous: attendance.classification,
-    next: classification,
+    next: attendanceClassification(classification, attendance.checkIn),
   });
-  attendance.classification = classification;
+  attendance.classification = attendanceClassification(classification, attendance.checkIn);
+  attendance.lateArrival = isLate(attendance.checkIn);
   attendance.managerNote = note;
   await attendance.save();
   res.json(attendance);
@@ -316,7 +330,8 @@ export const correctAttendance = async (req, res) => {
     !checkIn ||
     (hasOut && !checkOut) ||
     dayKey(checkIn) !== attendance.day ||
-    !validAttendanceTimes(checkIn, checkOut, attendance.breaks)
+    !validAttendanceTimes(checkIn, checkOut, attendance.breaks) ||
+    !withinBusinessDay(checkIn, checkOut, attendance.breaks)
   ) {
     fail(
       400,
@@ -357,7 +372,9 @@ export const correctAttendance = async (req, res) => {
   attendance.checkIn = checkIn;
   attendance.checkOut = checkOut;
   attendance.active = !checkOut;
-  attendance.classification = classification;
+  if (checkOut && (hasOut || !attendance.checkoutType)) attendance.checkoutType = checkOut.getTime() === dailyCutoff(attendance.day).getTime() && attendance.checkoutType === 'automatic' ? 'automatic' : 'manual';
+  attendance.classification = attendanceClassification(classification, attendance.checkIn);
+  attendance.lateArrival = isLate(attendance.checkIn);
   attendance.managerNote = note;
   await attendance.save();
   if (wasActive && !attendance.active) {

@@ -19,14 +19,33 @@ export async function getCalendar(req, res) {
   const days =
     req.query.quarter !== undefined ? quarterDays(req.query.quarter) : monthDays(req.query.month);
   if (!days?.length) fail(400, 'Choose a valid month (YYYY-MM) or quarter (YYYY-Q1 to YYYY-Q4).');
+  
+  // const employeeId =
+  //   req.user.role === 'employee' && req.query.employee === undefined
+  //     ? req.user._id
+  //     : objectId(req.query.employee, 'employee');
+  // await assertManaged(req, employeeId);
+  // const employee = await User.findOne({ _id: employeeId, role: 'employee' })
+  //   .populate('shift')
+  //   .lean();
+
   const employeeId =
-    req.user.role === 'employee' && req.query.employee === undefined
-      ? req.user._id
-      : objectId(req.query.employee, 'employee');
-  await assertManaged(req, employeeId);
-  const employee = await User.findOne({ _id: employeeId, role: 'employee' })
-    .populate('shift')
-    .lean();
+  ['employee', 'manager'].includes(req.user.role) &&
+  req.query.employee === undefined
+    ? req.user._id
+    : objectId(req.query.employee, 'employee');
+
+await assertManaged(req, employeeId, {
+  allowSelf: true
+});
+
+const employee = await User.findOne({
+  _id: employeeId,
+  role: { $in: ['employee', 'manager'] }
+})
+  .populate('shift')
+  .lean();
+
   if (!employee) fail(404, 'Employee not found.');
   const first = days[0],
     last = days.at(-1);
@@ -71,7 +90,7 @@ export async function saveHoliday(req, res) {
     await Holiday.findOneAndUpdate(
       { day },
       { $set: { name } },
-      { upsert: true, new: true, runValidators: true },
+      { upsert: true, returnDocument: 'after', runValidators: true },
     ),
   );
 }

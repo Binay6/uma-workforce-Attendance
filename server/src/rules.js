@@ -14,7 +14,7 @@ export const RETENTION_DAYS = 45;
 export const DAY_MS = 86400000;
 export const LOCATION_FRESH_MS = 120000;
 export const IST = 'Asia/Kolkata';
-export const CLASSIFICATIONS = Object.freeze(['present', 'late', 'half-day', 'absent']);
+export const CLASSIFICATIONS = Object.freeze(['present', 'late', 'half-day', 'leave']);
 
 /** Group an absolute UTC instant under its Indian business date (YYYY-MM-DD). */
 export function dayKey(date = new Date()) {
@@ -178,3 +178,16 @@ export function breakMinutes(breaks = []) {
   return Math.max(0, Math.round(breaks.reduce((sum,b) =>
     sum + (b.end ? (new Date(b.end)-new Date(b.start))/60000 : 0),0)));
 }
+
+/** Accuracy and measured distance are separate checks. */
+export const validGpsAccuracy = accuracy =>
+  typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= GPS_ACCURACY_LIMIT;
+/** New corrections cannot create overnight or post-cutoff attendance. */
+export function withinBusinessDay(checkIn, checkOut, breaks = []) {
+  const cutoff = dailyCutoff(dayKey(checkIn));
+  return checkIn < cutoff && (!checkOut || checkOut <= cutoff) &&
+    breaks.every(b => b.start <= cutoff && (!b.end || b.end <= cutoff));
+}
+/** Use actual timestamps for lateness; half-day remains an independent classification. */
+export const attendanceClassification = (classification, checkIn) =>
+  ['present', 'late'].includes(classification) ? (isLate(checkIn) ? 'late' : 'present') : classification;

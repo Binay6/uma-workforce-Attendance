@@ -12,9 +12,9 @@ export async function seedDemoHistory(store, passwordHash) {
   const shift = await Shift.findOneAndUpdate(
     { commonKey: 'workforce' },
     { $setOnInsert: { name: 'Common shift', commonKey: 'workforce', start: '10:00', end: '19:00', maxBreaks: 2 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   );
-  // Backdate creation for this synthetic employee only, so older leave/week-offs are visible.
+  // Backdate creation for this synthetic employee only, so older leave are visible.
   const employee = await User.findOneAndUpdate(
     { employeeId: 'HIST001' },
     {
@@ -25,7 +25,6 @@ export async function seedDemoHistory(store, passwordHash) {
         status: 'active',
         store: store._id,
         shift: shift._id,
-        weekOffs: [],
         maxBreaks: 2,
         joiningDate: first,
         payrollType: 'payroll',
@@ -34,7 +33,7 @@ export async function seedDemoHistory(store, passwordHash) {
         updatedAt: new Date(),
       },
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: false },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, timestamps: false },
   );
   if (
     employee.name !== 'Demo History Employee' ||
@@ -50,7 +49,7 @@ export async function seedDemoHistory(store, passwordHash) {
   await User.updateOne({ _id: employee._id, payrollType: { $exists: false } }, { $set: { payrollType: 'payroll' } });
   const manager = await User.findOne({ employeeId: 'MGR001', role: 'manager', store: store._id });
   if (!manager) throw Error('Demo history requires the seeded store manager.');
-  // Never manufacture a check-in for an absent employee: the calendar derives "No check-in".
+  // Never manufacture a check-in for a non-working employee: the calendar derives Leave.
   for (const { day, status, holiday } of days) {
     if (status === 'holiday') {
       await Holiday.updateOne(
@@ -60,7 +59,7 @@ export async function seedDemoHistory(store, passwordHash) {
       );
       continue;
     }
-    if (status === 'week-off' || status === 'missing') continue;
+    if (status === 'automatic-leave') continue;
     // Preserve existing records and requests, including manager edits and different leave spans.
     const existing = await Attendance.exists({ employee: employee._id, day });
     const request = await Request.exists({

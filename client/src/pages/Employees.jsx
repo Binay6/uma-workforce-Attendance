@@ -15,13 +15,23 @@ const empty = { employeeId: '', name: '', gender: '', birthDate: '', mobile: '',
 export function Employees({ call, me }) {
   const r = useLoad(call, '/users'), stores = useLoad(call, '/stores'), a = useAction();
   const [f, setF] = useState(null);
+  const [temporary, setTemporary] = useState(null);
   const isAdmin = me.role === 'admin';
   function field(key, value) { setF(old => ({ ...old, [key]: value })); }
   function edit(x) {
     a.run(async () => {
       const details = await call('/users/' + x._id);
-      setF({ ...empty, ...details, store: id(details.store) || '' });
+      setF({ ...empty, ...details, previousStatus: details.status, store: id(details.store) || '' });
       return 'Employee details loaded.';
+    });
+  }
+  function reset(x) {
+    if (!window.confirm('Confirm that you have verified the identity of ' + x.name + '. Reset their password and revoke existing sessions?')) return;
+    setTemporary(null);
+    a.run(async () => {
+      const result = await call('/users/' + x._id + '/reset-password', json('POST', {}));
+      setTemporary({ ...result, name: x.name, employeeId: x.employeeId });
+      return 'Temporary password generated. Share it privately with the verified employee.';
     });
   }
   function decide(x, decision) {
@@ -61,15 +71,22 @@ export function Employees({ call, me }) {
         {isAdmin && <button className="primary" disabled={a.busy} onClick={() => setF({ ...empty })}>Add employee</button>}
       </div>}>
       <Notice message={a.message || ([r, stores].find(x => x.error) ? { error: true, text: [r, stores].find(x => x.error).error } : null)} />
+      {temporary && <div className="editor" role="status">
+        <h3>Temporary password — {temporary.name} ({temporary.employeeId})</h3>
+        <p>Expires {new Date(temporary.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST. Share privately. This is shown only once.</p>
+        <input aria-label="Temporary password" readOnly value={temporary.temporaryPassword} onFocus={e => e.target.select()} />
+        <button type="button" className="secondary" onClick={() => setTemporary(null)}>Hide temporary password</button>
+      </div>}
       <Table headers={['ID', 'Name', 'Designation', 'Role', 'Store', 'Payroll', 'Joined', 'Left', 'Status', 'Action']}
         rows={r.data.map(x => [
           x.employeeId, x.name, x.designation || '—', x.role, x.store?.name || '—',
-          x.payrollType || '—', x.joiningDate || '—', x.leavingDate || '—', <Badge>{x.status}</Badge>,
+          x.payrollType || '—', x.joiningDate || '—', x.leavingDate || '—', <Badge>{x.status === 'disabled' ? 'Inactive' : x.status}</Badge>,
           <div className="actions">
             {x.role === 'employee' && x.status === 'pending' && <>
               <button className="small" disabled={a.busy} onClick={() => decide(x, 'approve')}>Approve</button>
               <button className="secondary small" disabled={a.busy} onClick={() => decide(x, 'reject')}>Reject</button>
             </>}
+            {x.status === 'active' && (x.role === 'employee' || (isAdmin && x.role === 'manager')) && <button className="secondary small" disabled={a.busy} onClick={() => reset(x)}>Reset password</button>}
             {isAdmin && x.role !== 'admin' && <button className="small" disabled={a.busy} onClick={() => edit(x)}>Manage</button>}
           </div>
         ])} />
@@ -84,8 +101,8 @@ export function Employees({ call, me }) {
           </select></label>
           <label>Date of birth<input required={!f._id} type="date" value={f.birthDate || ''} onChange={e => field('birthDate', e.target.value)} /></label>
           <label>Mobile<input required={!f._id} type="tel" value={f.mobile || ''} onChange={e => field('mobile', e.target.value)} /></label>
-          <label>Joining date<input required={!f._id} type="date" value={f.joiningDate || ''} onChange={e => field('joiningDate', e.target.value)} /></label>
-          {f._id && <label>Leaving date<input type="date" value={f.leavingDate || ''} onChange={e => field('leavingDate', e.target.value)} /></label>}
+          <label>Joining date<input required={!f._id || f.status === 'active' || (f.status === 'disabled' && f.previousStatus === 'active')} type="date" value={f.joiningDate || ''} onChange={e => field('joiningDate', e.target.value)} /></label>
+          {f._id && <label>Leaving date<input required={f.status === 'disabled' && (f.previousStatus === 'active' || !!f.leavingDate)} min={f.joiningDate || undefined} type="date" value={f.leavingDate || ''} onChange={e => field('leavingDate', e.target.value)} /></label>}
           <label>Designation<input required={!f._id} value={f.designation || ''} onChange={e => field('designation', e.target.value)} /></label>
           <label>Payroll type<select required={!f._id} value={f.payrollType || ''} onChange={e => field('payrollType', e.target.value)}>
             <option value="">Select</option><option value="payroll">Payroll</option><option value="non-payroll">Non-payroll</option>

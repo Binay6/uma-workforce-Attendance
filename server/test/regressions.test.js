@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseInstant, validAttendanceTimes, findStore, distanceMeters } from '../src/rules.js';
+import { parseInstant, validAttendanceTimes, findStore, distanceMeters, validGpsAccuracy, withinBusinessDay, attendanceClassification } from '../src/rules.js';
 import { canMonitorLocations, validateConfig } from '../src/config.js';
 
 const date = (value) => new Date(`2026-12-04T${value}:00Z`);
@@ -100,4 +100,22 @@ test('production rejects demo configuration', () => {
       else process.env[key] = original[i];
     });
   }
+});
+
+test('GPS accuracy limit is 160 metres, independent of the geofence', () => {
+  for (const v of [0, 10, 160]) assert.equal(validGpsAccuracy(v), true);
+  for (const v of [-1, 160.01, 5001, null, '10', Infinity, NaN]) assert.equal(validGpsAccuracy(v), false);
+});
+test('manual corrections cannot create overnight or post-cutoff records', () => {
+  const inTime = new Date('2026-12-04T10:00:00+05:30');
+  assert.equal(withinBusinessDay(inTime, new Date('2026-12-04T23:59:00+05:30')), true);
+  assert.equal(withinBusinessDay(inTime, new Date('2026-12-04T23:59:01+05:30')), false);
+  assert.equal(withinBusinessDay(inTime, new Date('2026-12-05T01:00:00+05:30')), false);
+});
+test('corrected check-in derives late status while half-day remains independent', () => {
+  const early = new Date('2026-12-04T10:10:00+05:30');
+  const late = new Date('2026-12-04T10:10:01+05:30');
+  assert.equal(attendanceClassification('late',early),'present');
+  assert.equal(attendanceClassification('present',late),'late');
+  assert.equal(attendanceClassification('half-day',late),'half-day');
 });

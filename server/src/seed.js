@@ -20,7 +20,7 @@ try {
     { commonKey: 'workforce' },
     // This closing time is a demo fixture only; production admin sets its own normal closing time.
     { $setOnInsert: { name: 'Common shift', commonKey: 'workforce', start: '10:00', end: '19:00', maxBreaks: 2 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   );
   // These demo city coordinates are placeholders, not the actual ten Uma store locations.
   const coords = [
@@ -51,7 +51,7 @@ try {
             active: true,
           },
         },
-        { upsert: true, new: true, setDefaultsOnInsert: true },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       ),
     );
   }
@@ -72,7 +72,6 @@ try {
           shift: shift._id,
           status: 'active',
           maxBreaks: 2,
-          weekOffs: [],
           payrollType: 'payroll',
           joiningDate: dayKey(),
           passwordHash: await bcrypt.hash('UmaDemo@123', 12),

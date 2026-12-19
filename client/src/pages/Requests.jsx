@@ -1,5 +1,5 @@
 /**
- * FILE GUIDE: Leave, week-off and attendance correction workflows. Employees submit requests, managers
+ * FILE GUIDE: Leave, half-day and attendance correction workflows. Employees submit requests, managers
  * review assigned employees, and the backend stores decisions. Approval of a correction alone
  * does not rewrite attendance.
  */
@@ -10,7 +10,7 @@ import { json, today } from '../api.js';
 import { useAction } from '../hooks/useAction.js';
 import { useLoad } from '../hooks/useLoad.js';
 
-/** Submit and review leave, week-off, and correction requests; the server enforces assigned-store approval. */
+/** Submit and review leave, half-day, and correction requests; the server enforces assigned-store approval. */
 export function Requests({ call, me }) {
   const r = useLoad(call, '/requests'),
     a = useAction();
@@ -20,11 +20,17 @@ export function Requests({ call, me }) {
     [reason, setReason] = useState(''),
     [notes, setNotes] = useState({});
   const staff = me.role !== 'employee';
+  const canSubmit = ['employee', 'manager'].includes(me.role);
+
+  const isOwnRequest = (x) => String(x.employee?._id) === String(me._id);
+
+  const canReview = (x) => staff && !isOwnRequest(x);
+
   const [history,setHistory] = useState(false);
   useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==='visible')r.reload()},10000);return()=>clearInterval(id)},[r.reload]);
   return (
     <>
-      {me.role === 'employee' && (
+      {canSubmit && (
         <Panel title="Submit request">
           <form
             onSubmit={(e) => {
@@ -32,7 +38,12 @@ export function Requests({ call, me }) {
               a.run(async () => {
                 const result = await call(
                   '/requests',
-                  json('POST', { kind, from, to: ['correction','half-day'].includes(kind) ? from : to, reason }),
+                  json('POST', {
+                    kind,
+                    from,
+                    to: ['correction', 'half-day'].includes(kind) ? from : to,
+                    reason,
+                  }),
                 );
                 setReason('');
                 await r.reload();
@@ -61,7 +72,7 @@ export function Requests({ call, me }) {
                   }}
                 />
               </label>
-              {!['correction','half-day'].includes(kind) && (
+              {!['correction', 'half-day'].includes(kind) && (
                 <label>
                   To
                   <input
@@ -91,7 +102,8 @@ export function Requests({ call, me }) {
       )}
       <Panel
         title="Requests"
-        subtitle="Either the assigned store manager or an admin may decide."
+        //subtitle="Either the assigned store manager or an admin may decide."
+        subtitle="Employee requests can be reviewed by their manager or an admin. Manager requests require admin approval."
         action={
           <button className="secondary" onClick={r.reload}>
             Refresh
@@ -99,7 +111,11 @@ export function Requests({ call, me }) {
         }
       >
         <Notice message={a.message || (r.error ? { error: true, text: r.error } : null)} />
-        {staff && <button className="secondary" onClick={()=>setHistory(!history)}>{history?'Show pending':'Show history'}</button>}
+        {staff && (
+          <button className="secondary" onClick={() => setHistory(!history)}>
+            {history ? 'Show pending' : 'Show history'}
+          </button>
+        )}
         <Table
           headers={[
             'Employee',
@@ -107,55 +123,65 @@ export function Requests({ call, me }) {
             'Dates',
             'Reason',
             'Status',
-            'Review note', 'Reviewed by',
+            'Review note',
+            'Reviewed by',
             ...(staff ? ['Decision'] : []),
           ]}
-          rows={r.data.filter(x=>!staff||(history?x.status!=='pending':x.status==='pending')).map((x) => [
-            x.employee?.name,
-            x.kind,
-            `${x.from} – ${x.to}`,
-            x.reason,
-            <Badge>{x.status}</Badge>,
-            x.status === 'pending' && staff ? (
-              <input
-                value={notes[x._id] || ''}
-                placeholder="Decision note"
-                onChange={(e) => setNotes({ ...notes, [x._id]: e.target.value })}
-              />
-            ) : (
-              x.reviewNote
-            ),
-            x.reviewedBy?.name || '—',
-            ...(staff
-              ? [
-                  x.status === 'pending' ? (
-                    <div className="actions">
-                      {['approved', 'rejected'].map((status) => (
-                        <button
-                          className="small"
-                          key={status}
-                          disabled={a.busy}
-                          onClick={() =>
-                            a.run(async () => {
-                              await call(
-                                `/requests/${x._id}/review`,
-                                json('PATCH', { status, note: notes[x._id] || '' }),
-                              );
-                              await r.reload();
-                              return `Request ${status}.`;
-                            })
-                          }
-                        >
-                          {status === 'approved' ? 'Approve' : 'Reject'}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    '—'
-                  ),
-                ]
-              : []),
-          ])}
+
+          //rows={r.data.filter(x=>!staff||(history?x.status!=='pending':x.status==='pending')).map((x)
+          rows={r.data
+            .filter(
+              (x) =>
+                !staff ||
+                isOwnRequest(x) ||
+                (history ? x.status !== 'pending' : x.status === 'pending'),
+            )
+            .map((x) => [
+              x.employee?.name,
+              x.kind === 'week-off' ? 'leave' : x.kind,
+              `${x.from} – ${x.to}`,
+              x.reason,
+              <Badge>{x.status}</Badge>,
+              x.status === 'pending' && canReview(x) ? (
+                <input
+                  value={notes[x._id] || ''}
+                  placeholder="Decision note"
+                  onChange={(e) => setNotes({ ...notes, [x._id]: e.target.value })}
+                />
+              ) : (
+                x.reviewNote
+              ),
+              x.reviewedBy?.name || '—',
+              ...(staff
+                ? [
+                    x.status === 'pending' && canReview(x) ? (
+                      <div className="actions">
+                        {['approved', 'rejected'].map((status) => (
+                          <button
+                            className="small"
+                            key={status}
+                            disabled={a.busy}
+                            onClick={() =>
+                              a.run(async () => {
+                                await call(
+                                  `/requests/${x._id}/review`,
+                                  json('PATCH', { status, note: notes[x._id] || '' }),
+                                );
+                                await r.reload();
+                                return `Request ${status}.`;
+                              })
+                            }
+                          >
+                            {status === 'approved' ? 'Approve' : 'Reject'}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      '—'
+                    ),
+                  ]
+                : []),
+            ])}
         />
         <p className="muted">
           Approved requests are recorded here. For an existing attendance record, managers can apply

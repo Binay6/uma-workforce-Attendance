@@ -10,7 +10,7 @@ test('quarter selection and year boundary navigation', () => {
   assert.equal(quarterFor(moveMonth('2027-01', -1)), '2026-Q4');
 });
 
-test('quarter and month totals include today but exclude upcoming holidays and leave', () => {
+test('quarter and month totals include today but include approved future leave, exclude future holidays', () => {
   const statuses = [
     'present',
     'late',
@@ -34,9 +34,8 @@ test('quarter and month totals include today but exclude upcoming holidays and l
     attended: 2,
     halfDay: 1,
     late: 1,
-    leave: 1,
+    leave: 5,
     holiday: 1,
-    weekOff: 3,
     pending: 2,
   });
   assert.equal(summarizeDays(days, '2026-11-30').elapsed, 0);

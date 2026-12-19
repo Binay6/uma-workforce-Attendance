@@ -12,7 +12,7 @@ Start with the FILE GUIDE at the top of each source file. It explains that file'
 | Check-in, breaks, cross-store checkout | `server/src/controllers/attendanceController.js` | `services/attendanceService.js`, `rules.js`, `models/Attendance.js` |
 | Monthly and quarter view | `client/src/components/AttendanceCalendar.jsx` | `utils/calendar.js`, `server/src/controllers/calendarController.js`, `services/calendarRules.js` |
 | Holidays | `client/src/pages/Holidays.jsx` | `calendarRoutes.js`, `calendarController.js`, `models/Holiday.js` |
-| Approved leave and week-offs | `client/src/pages/Requests.jsx` | `server/src/controllers/requestsController.js`, `models/Request.js`, `calendarRules.js` |
+| Approved leave (legacy records supported) | `client/src/pages/Requests.jsx` | `server/src/controllers/requestsController.js`, `models/Request.js`, `calendarRules.js` |
 | Manager edits and evidence | `client/src/pages/AttendancePage.jsx` | `components/AttendanceEdit.jsx`, `components/ManualAttendance.jsx`, `attendanceController.js` |
 | Location tracking | `client/src/components/Tracking.jsx` | `server/src/controllers/locationController.js`, `services/locationService.js`, `security.js` |
 | Store coordinates / shift setup | `client/src/pages/Stores.jsx`, `Shifts.jsx` | `server/src/controllers/storesController.js`, `shiftsController.js` |

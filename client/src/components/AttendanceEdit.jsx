@@ -11,7 +11,7 @@ import { useAction } from '../hooks/useAction.js';
 
 /** Separate manual classification from timestamp correction. The server validates times and records correction history. */
 export function AttendanceEdit({ item, call, done, cancel }) {
-  const [classification, setClassification] = useState(item.classification),
+  const [classification, setClassification] = useState(item.classification === 'absent' ? 'leave' : item.classification),
     [note, setNote] = useState(item.managerNote || ''),
     [correct, setCorrect] = useState(false),
     [checkIn, setIn] = useState(''),
@@ -44,7 +44,7 @@ export function AttendanceEdit({ item, call, done, cancel }) {
       <label>
         Classification
         <select value={classification} onChange={(e) => setClassification(e.target.value)}>
-          {['present', 'late', 'half-day', 'absent'].map((x) => (
+          {['present', 'late', 'half-day', 'leave'].map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>

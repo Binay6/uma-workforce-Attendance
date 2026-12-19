@@ -9,6 +9,7 @@ import { fail, publicUser, tokenFor } from '../security.js';
 import { employeeFields } from '../services/employeeFields.js';
 import { objectId, trim, validPassword } from '../utils/input.js';
 import { canMonitorLocations } from '../config.js';
+import { recoveryExpired, recoveryPending } from '../services/passwordRules.js';
 import { commonShift } from '../services/shiftService.js';
 
 /** Register only a pending employee. Do not mass-assign role/status from input. */
@@ -46,18 +47,20 @@ export const login = async (req, res) => {
   if (!user || !(await bcrypt.compare(password, user.passwordHash)))
     fail(401, 'Invalid employee ID or password.');
   if (user.status !== 'active') fail(403, 'Account awaits approval or is disabled.');
-  res.set('Cache-Control', 'no-store').json({ token: tokenFor(user), user: publicUser(user) });
+  if (recoveryExpired(user)) fail(401, 'Temporary password expired. Contact your manager or admin.');
+  res.set('Cache-Control', 'no-store').json({ token: tokenFor(user),
+    user: recoveryPending(user) ? { mustChangePassword: true } : publicUser(user) });
 };
 
 /** Capabilities are a UI hint; the corresponding API enforces them separately. */
 export const getCurrentUser = async (req, res) => {
+  if (recoveryPending(req.user)) return res.json({ mustChangePassword: true });
   const user = await req.user.populate('store');
   const shift = await commonShift(false);
   res.set('Cache-Control', 'no-store').json({
     ...publicUser(user, true),
     shift,
     maxBreaks: 2,
-    weekOffs: [],
     capabilities: { monitorLocations: canMonitorLocations(user.role) },
   });
 };

@@ -8,7 +8,8 @@ import bcrypt from 'bcryptjs';
 import { Attendance, Store, User } from '../models.js';
 import { fail, publicUser } from '../security.js';
 import { objectId, trim, validPassword } from '../utils/input.js';
-import { employeeFields } from '../services/employeeFields.js';
+import { employeeFields, validateEmployment } from '../services/employeeFields.js';
+import { credentialVersion } from '../services/passwordRules.js';
 import { commonShift } from '../services/shiftService.js';
 import { dayKey } from '../rules.js';
 import { clearEmployeeLocation } from '../services/locationService.js';
@@ -49,19 +50,22 @@ export const updateUser = async (req, res) => {
   // A rejected registration is final. Ordinary lifecycle editing must not bypass the shared decision.
   if (status === 'active' && user.employeeHistory?.some(item => item.action === 'registration-reject'))
     fail(409, 'A rejected registration cannot be activated through employee editing.');
-  const leavingDate = fields.leavingDate === undefined ? user.leavingDate : fields.leavingDate;
-  if (status === 'active' && leavingDate && leavingDate < dayKey())
-    fail(400, 'Deactivate an account whose recorded employment has ended.');
+  if (status === 'disabled' && user.leavingDate && fields.leavingDate === null)
+    fail(400, 'Keep the recorded leaving date for an inactive employee.');
+  validateEmployment({ ...user.toObject(), ...fields, status }, user.status);
   // Values supplied by the browser must be strings or null, not query objects.
   if (req.body.store !== undefined && store !== null) objectId(store, 'store');
   if (store && !(await Store.exists({ _id: store, active: true }))) fail(400, 'Store is invalid.');
   if (status === 'active' && !store) fail(400, 'Assign an active store before activation.');
   const shift = status === 'active' ? (await commonShift())._id : user.shift;
   const maxBreaks = 2;
-  const weekOffs = [];
   if (
-    (status !== 'active' || role !== 'employee') &&
-    (await Attendance.exists({ employee: user._id, active: true }))
+    (
+  status !== 'active' ||
+  role !== user.role ||
+  String(store ?? '') !== String(user.store ?? ''))
+   &&
+  (await Attendance.exists({ employee: user._id, active: true }))
   ) {
     fail(
       409,
@@ -69,11 +73,15 @@ export const updateUser = async (req, res) => {
     );
   }
   const clearTracking =
-    status !== 'active' || role !== 'employee' || String(shift ?? '') !== String(user.shift ?? '');
+    status !== 'active' || role !== user.role ||
+String(store ?? '') !== String(user.store ?? '') || String(shift ?? '') !== String(user.shift ?? '');
   const changed = Object.keys(fields).filter(key => fields[key] !== user[key]);
   for (const [key, value] of Object.entries({ role, status, store, shift, maxBreaks })) {
     if (String(value ?? '') !== String(user[key] ?? '')) changed.push(key);
   }
+  // Never revive a pre-deactivation session on a later reactivation or role change.
+  if (status !== user.status || role !== user.role || String(store ?? '') !== String(user.store ?? ''))
+    user.credentialVersion = credentialVersion(user) + 1;
   Object.assign(user, {
     ...fields,
     role,
@@ -81,7 +89,6 @@ export const updateUser = async (req, res) => {
     store: store || null,
     shift: shift || null,
     maxBreaks,
-    weekOffs: [...new Set(weekOffs)],
   });
   if (changed.length) user.employeeHistory.push({ by: req.user._id, at: new Date(), action: 'admin-update', fields: changed });
   await user.save();
@@ -123,7 +130,7 @@ export const decideRegistration = async (req, res) => {
       fail(400, 'Assign an active store before approving.');
     set.shift = (await commonShift())._id;
     set.maxBreaks = 2;
-    set.weekOffs = [];
+    validateEmployment({ ...pending.toObject(), status: 'active' }, pending.status);
   }
   const updated = await User.findOneAndUpdate(filter, {
     $set: set,
@@ -131,7 +138,7 @@ export const decideRegistration = async (req, res) => {
     $push: { employeeHistory: {
       by: req.user._id, at, action: 'registration-' + decision, fields: ['status']
     } },
-  }, { new: true, runValidators: true });
+  }, { returnDocument: 'after', runValidators: true });
   if (!updated) fail(409, 'Registration changed or was already decided. Refresh the list.');
   res.json(publicUser(updated));
 };
@@ -155,12 +162,13 @@ export const createEmployee = async (req, res) => {
   if (!['employee', 'manager'].includes(role))
     fail(400, 'Only employee and manager accounts can be created here.');
   if (fields.leavingDate) fail(400, 'A new employee cannot have a leaving date.');
+  validateEmployment({ ...fields, status: 'active' });
   const store = objectId(req.body.store, 'store');
   if (!(await Store.exists({ _id: store, active: true }))) fail(400, 'Choose an active store.');
   const shift = await commonShift();
   const user = await User.create({
     ...fields, employeeId, role, store, shift: shift._id,
-    status: 'active', maxBreaks: 2, weekOffs: [], leavingDate: null,
+    status: 'active', maxBreaks: 2, leavingDate: null,
     passwordHash: await bcrypt.hash(req.body.password, 12),
     employeeHistory: [{ by: req.user._id, at: new Date(), action: 'admin-create', fields: ['employeeId', 'role', 'store', 'status'] }],
   });

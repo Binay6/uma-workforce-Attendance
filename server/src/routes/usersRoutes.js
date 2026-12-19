@@ -4,6 +4,8 @@
  */
 
 import { admin, staff } from '../middleware/access.js';
+import { resetPassword } from '../controllers/passwordController.js';
+import { authLimit } from '../middleware/authRateLimit.js';
 import { auth } from '../security.js';
 import { listUsers, updateUser, decideRegistration, getEmployeeDetails, createEmployee } from '../controllers/usersController.js';
 
@@ -14,4 +16,5 @@ export function registerUsersRoutes(route) {
   route('post', '/users', auth, admin, createEmployee);
   route('post', '/users/:id/registration-decision', auth, staff, decideRegistration);
   route('patch', '/users/:id', auth, admin, updateUser);
+  route('post', '/users/:id/reset-password', auth, staff, authLimit, resetPassword);
 }

@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { InstallApp } from '../components/InstallApp.jsx';
 import { Notice } from '../components/ui.jsx';
 import { api, json } from '../api.js';
 import { useAction } from '../hooks/useAction.js';
@@ -133,9 +134,11 @@ export function Login({ onLogin }) {
           </button>
         </form>
         <Notice message={a.message} />
+        {!register && <p className="muted">Forgot your password? Ask your assigned store manager or admin for a temporary password. Managers should contact admin.</p>}
         <button className="link" onClick={() => setRegister(!register)}>
           {register ? 'Back to sign in' : 'New employee? Register'}
         </button>
+        <InstallApp />
       </div>
     </div>
   );

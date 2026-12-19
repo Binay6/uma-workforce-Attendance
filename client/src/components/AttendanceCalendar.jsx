@@ -23,7 +23,6 @@ const LABELS = {
   'half-day': 'Half-day',
   leave: 'Leave',
   holiday: 'Holiday',
-  'week-off': 'Week-off',
   pending: 'Not yet marked',
   future: 'Upcoming',
   unknown: 'Not determined',
@@ -38,9 +37,8 @@ function CalendarTotals({ title, days }) {
     attended: 'Attended (incl. late)',
     halfDay: 'Half-day',
     late: 'Late (overlapping)',
-    leave: 'Approved leave',
+    leave: 'Leave (incl. upcoming approved)',
     holiday: 'Holiday',
-    weekOff: 'Week-off',
     pending: 'Pending / unknown',
   };
   return (
@@ -66,7 +64,16 @@ export function AttendanceCalendar({ call, me, revision }) {
   const isEmployee = me.role === 'employee';
   // The server scopes this directory and independently authorizes every calendar request.
   const users = useLoad(call, isEmployee ? null : '/users');
-  const employees = users.data.filter((user) => user.role === 'employee');
+  //const employees = users.data.filter((user) => user.role === 'employee');
+  const employees = [
+  ...(me.role === 'manager' ? [me] : []),
+
+  ...users.data.filter(user =>
+    user.role === 'employee' ||
+    (me.role === 'admin' && user.role === 'manager')
+  )
+];
+  
   const chosen = isEmployee
     ? me._id
     : employees.some((user) => user._id === employeeId)
@@ -100,7 +107,7 @@ export function AttendanceCalendar({ call, me, revision }) {
   const blanks = new Date(`${month}-01T00:00:00Z`).getUTCDay();
   const monthLabel = monthName(month);
   const totals = summarizeDays(monthRows, today());
-  const counts = { present: totals.attended, late: totals.late, 'half-day': totals.halfDay, leave: totals.leave, holiday: totals.holiday, 'week-off': totals.weekOff };
+  const counts = { present: totals.attended, late: totals.late, 'half-day': totals.halfDay, leave: totals.leave, holiday: totals.holiday };
   const clock = value => value ? new Date(value).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '—';
   // Refresh while the screen is visible; never change records from this read-only view.
   useEffect(() => {
@@ -263,7 +270,7 @@ export function AttendanceCalendar({ call, me, revision }) {
           <CalendarTotals title={`${monthLabel} summary`} days={monthRows} />
 
           <p className="muted">
-            Completed eligible days without attendance become week-offs. Late is an overlapping count. Automatic checkout hours require review.
+            Completed eligible days without attendance become Leave. Approved future leave is included. Late is an overlapping count. Automatic checkout hours require review.
           </p>
           {selected && (
             <div className="editor" aria-live="polite">

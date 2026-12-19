@@ -27,3 +27,20 @@ export function employeeFields(body, required = false, previous = {}) {
   if (combined.leavingDate && combined.joiningDate && combined.leavingDate < combined.joiningDate) fail(400,'Leaving date cannot precede joining date.');
   return out;
 }
+
+/** Last day is inclusive. Historical unknown dates are never auto-filled. */
+export function validateEmployment(user, previousStatus, today = dayKey()) {
+  const { status, joiningDate, leavingDate } = user;
+  if ((status === 'active' || (status === 'disabled' && previousStatus === 'active')) && !validDate(joiningDate))
+    fail(400, 'Date of joining is required.');
+  if (status === 'disabled' && previousStatus === 'active' && !validDate(leavingDate))
+    fail(400, 'Date of leaving is required to deactivate an employee.');
+  if (leavingDate && (!validDate(leavingDate) || (joiningDate && leavingDate < joiningDate)))
+    fail(400, 'Leaving date cannot precede joining date.');
+  if (status === 'disabled' && leavingDate > today)
+    fail(400, 'Leaving date cannot be in the future when disabling an account.');
+  if (status === 'active' && leavingDate && leavingDate < today)
+    fail(400, 'Deactivate an account whose recorded employment has ended.');
+  if (status === 'active' && previousStatus === 'disabled' && leavingDate)
+    fail(400, 'Clear the leaving date before reactivating an employee.');
+}

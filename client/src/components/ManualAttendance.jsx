@@ -59,7 +59,7 @@ export function ManualAttendance({ call, reload }) {
               <select required value={f.employee} onChange={(e) => set('employee', e.target.value)}>
                 <option value="">Select</option>
                 {users.data
-                  .filter((u) => u.role === 'employee')
+                  .filter((u) => ['employee', 'manager'].includes(u.role))
                   .map((u) => (
                     <option key={u._id} value={u._id}>
                       {u.name} ({u.employeeId})
@@ -102,7 +102,7 @@ export function ManualAttendance({ call, reload }) {
                 value={f.classification}
                 onChange={(e) => set('classification', e.target.value)}
               >
-                {['present', 'late', 'half-day', 'absent'].map((x) => (
+                {['present', 'late', 'half-day', 'leave'].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
               </select>

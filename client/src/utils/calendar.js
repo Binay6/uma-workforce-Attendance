@@ -27,7 +27,7 @@ export function monthName(month) {
   });
 }
 
-/** Exclude future days even when they already have approved leave or a holiday.
+/** Include future approved leave, but not future holidays in elapsed totals.
  * Late is included in attended days; half-days are shown separately, not double-counted. */
 export function summarizeDays(days, today) {
   const result = {
@@ -36,7 +36,6 @@ export function summarizeDays(days, today) {
     late: 0,
     leave: 0,
     holiday: 0,
-    weekOff: 0,
     halfDay: 0,
     pending: 0,
   };
@@ -49,7 +48,7 @@ export function summarizeDays(days, today) {
     result.elapsed++;
     if (late ?? status === 'late') result.late++;
     if (status === 'present' || status === 'late') result.attended++;
-    else if (['week-off', 'absent', 'missing'].includes(status)) result.weekOff++;
+    else if (['week-off', 'absent', 'missing'].includes(status)) result.leave++; // Legacy payload compatibility
     else if (status === 'half-day') result.halfDay++;
     else if (['leave', 'holiday'].includes(status)) result[status]++;
     else result.pending++;

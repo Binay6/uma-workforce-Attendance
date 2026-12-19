@@ -78,7 +78,9 @@ export function createApp() {
   const dist = fileURLToPath(new URL('../../client/dist', import.meta.url));
 
   if (existsSync(dist)) {
-    app.use(express.static(dist));
+    app.use(express.static(dist, { setHeaders(res, filename) {
+      if (/[/\\](sw\.js|manifest\.webmanifest|index\.html)$/.test(filename)) res.setHeader('Cache-Control', 'no-cache');
+    } }));
 
     app.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
   }

@@ -31,11 +31,25 @@ test('all three reports share employment boundaries, day counts and recorded tim
   assert.equal(detail.rows[0][15],30);
   assert.equal(detail.rows[0][20],8.25);
   assert.deepEqual(buildReport({...data,type:'store'}).rows,detail.rows);
-  assert.deepEqual(buildReport({...data,type:'payroll'}).rows[0].slice(4),[1,1,1,1,1,1,0]);
+  assert.deepEqual(buildReport({...data,type:'payroll'}).rows[0].slice(4),[1,1,1,2,1,0]);
 });
-test('unknown employment start is not invented', () => {
-  assert.equal(buildReport({...data,type:'consolidated',employees:[{...employee,joiningDate:undefined}]}).rows.length,2);
+test('unknown employment start preserves recorded attendance and approved leave', () => {
+  const report = buildReport({
+    ...data,
+    type: 'consolidated',
+    employees: [
+      { ...employee, joiningDate: undefined }
+    ]
+  });
+
+  assert.equal(report.rows.length, 3);
+
+  assert.deepEqual(
+    report.rows.map(row => row[0]),
+    ['2026-12-02', '2026-12-03', '2026-12-04']
+  );
 });
+
 test('scope and date limits enforced', () => {
   const id = x=>x;
   assert.equal(reportEmployeeFilter({role:'manager',store:'A'},{type:'store'},id).filter.store,'A');

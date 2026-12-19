@@ -37,7 +37,7 @@ const attendanceSchema = new mongoose.Schema(
     active: { type: Boolean, default: true },
     classification: {
       type: String,
-      enum: ['present', 'late', 'half-day', 'absent'],
+      enum: ['present', 'late', 'half-day', 'leave', 'absent'], // absent is read-compatible legacy data
       default: 'present',
     },
     managerNote: String,

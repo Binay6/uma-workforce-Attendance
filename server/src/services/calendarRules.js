@@ -1,5 +1,5 @@
 /**
- * FILE GUIDE: Pure monthly calendar logic. Combine real attendance, approved leave/week-offs, configured
+ * FILE GUIDE: Pure monthly calendar logic. Combine real attendance, approved leave (including legacy records), configured
  * holidays and expected shift times without writing records. Test precedence and overnight
  * boundaries here.
  */
@@ -47,8 +47,7 @@ export function shiftEnd(day, shift) {
 }
 
 /** The calendar is a projection, not a writer: no attendance documents are created or changed here.
- * Real attendance wins over schedule exceptions. Only an explicitly classified absence is final;
- * missing attendance after an expected shift is flagged separately for manager review.
+ * Real attendance wins over schedule exceptions. Completed eligible missed days are leave.
  */
 export function buildCalendar({
   days,
@@ -67,32 +66,25 @@ export function buildCalendar({
     const approved = requests.filter(
       (request) => request.status === 'approved' && request.from <= day && request.to >= day,
     );
-    const leave = approved.some((request) => request.kind === 'leave');
+    const leave = approved.some((request) => ['leave', 'week-off'].includes(request.kind));
+    const halfDay = approved.some(request => request.kind === 'half-day');
     // Account creation is not an employment start date. Keep legacy days unknown until HR supplies it.
     const joined = employee.joiningDate;
     const outsideEmployment = (joined && day < joined) || (employee.leavingDate && day > employee.leavingDate);
     let status;
-    // Preserve historic stored absence for audit; project it as week-off in v1.3.
-    if (record) status = record.classification === 'absent' ? 'week-off' : approved.some(r=>r.kind==='half-day') ? 'half-day' : record.classification;
-    // else if (!joined || outsideEmployment || employee.status === 'pending' || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
-    // else if (leave) status = 'leave';
-    else if (
-      outsideEmployment ||
-      employee.status === 'pending' ||
-      (employee.status === 'disabled' && !employee.leavingDate)
-    ) status = 'unknown';
-
-    else if (leave) status = 'leave';
-
-    else if (!joined) status = 'unknown';
-
-
-    else if (holiday) status = 'holiday';
-    else if (approved.some(request => request.kind === 'week-off')) status = 'week-off';
+    // Preserve recorded attendance evidence. Legacy absence and week-off are projected as Leave.
+    if (outsideEmployment || employee.status === 'pending') status = 'unknown';
+    else if (record && !['absent','leave'].includes(record.classification))
+      status = halfDay ? 'half-day' : record.classification;
+    else if (holiday && (joined || leave || halfDay || record)) status = 'holiday';
+    else if (halfDay) status = 'half-day'; // Approval can exist without a check-in; never invent times.
+    else if (leave || record) status = 'leave';
+    else if (!joined || (employee.status === 'disabled' && !employee.leavingDate)) status = 'unknown';
     else if (day > today) status = 'future';
     else if (now < dailyCutoff(day)) status = 'pending';
-    else status = 'week-off';
-    const late = !!record && status !== 'week-off' && (record.lateArrival ?? record.classification === 'late');
+    else status = 'leave';
+    const late = !!record && ['present','late','half-day'].includes(status) &&
+      (record.lateArrival ?? isLate(record.checkIn));
     // Do not expose selfie bytes, GPS coordinates or manager notes in the summary response.
     return {
       day,

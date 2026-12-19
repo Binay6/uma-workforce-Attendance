@@ -1,22 +1,24 @@
-# Uma Workforce — MERN v1.3.0
+# Uma Workforce — MERN v1.3.1 Final PWA
 
-Attendance, leave and workforce management for Uma Enterprise. This is the development release of the ten approved v1.3 changes, isolated from production main (v1.2). It is a responsive web app; PWA conversion is deferred to v1.3.1.
+Attendance, leave and workforce management for Uma Enterprise. This release candidate preserves the supplied v1.3.0 baseline, adds the final agreed attendance and password requirements, and includes an installable PWA. No GitHub changes were made.
 
 ## Run locally on Windows / VS Code
 
 Use Node.js 22 and MongoDB Community Server or a separate MongoDB Atlas test database. Do not reuse the live client database.
 
-1. Download the release/v1.3.0 branch as a ZIP (GitHub Code → Download ZIP), extract it, and open the project folder containing package.json in VS Code.
+1. Extract Uma_Workforce_v1.3.1_Final_PWA.zip into a NEW folder and open the project folder containing package.json in VS Code. Keep the previous working folder as a backup.
 2. Start your local MongoDB service. In the project root PowerShell terminal:
 
 ```powershell
 Copy-Item server/.env.example server/.env
 npm ci
-npm run seed
+npm run seed  # ONLY if using a new disposable demo database
 npm run dev
 ```
 
 Open http://localhost:5173; API health: http://localhost:4000/api/health. The example database is intentionally separate from v1.2. Seed only on a disposable demo database. For Atlas, edit MONGO_URI in server/.env to use a new test database. Never commit credentials. If npm.ps1 is blocked use npm.cmd. If an existing index conflicts, use a new demo database rather than deleting production indexes.
+
+If you are testing with your existing data, instead securely copy your previous server/.env into the new server folder, change the database to a backup/test copy, and skip npm run seed entirely. Never seed the real customer database. The uploaded original contained a .env; consider rotating any credentials that were shared. The final ZIP intentionally contains only .env.example.
 
 The five demo accounts ADMIN001, MGR001, EMP001, EMP002, HIST001 use UmaDemo@123 only on disposable local demo data. The seeded coordinates are placeholders. Configure your own test coordinates in Stores. Demo shift end is 19:00 solely as a fixture; admin must enter the actual company closing time before production use.
 
@@ -24,11 +26,11 @@ The five demo accounts ADMIN001, MGR001, EMP001, EMP002, HIST001 use UmaDemo@123
 
 - Daily automatic checkout at 23:59 IST; restart catch-up, distinct auto flag and review of automatically closed break/working time.
 - Monthly and quarterly calendar, check-in/out time in date cells, overlapping late counts and separate half-days.
-- Flexible week-offs, no recurring week-off assignments; eligible completed dates without attendance/approved leave/holiday are week-offs.
+- Leave replaces week-off/absence in the visible app and reports. Eligible completed missed dates become Leave; holidays remain separate. Approved future leave is included in the calendar Leave counter.
 - One common shift (10:00 start, two daily breaks), normal end configured by admin; historical snapshots retained.
 - Late after 10:10:00 IST; two break intervals and total/net time; geofence at check-in, checkout and break end. Radius 150 m, accuracy rejection threshold 160 m, separate rules.
-- Shared manager/admin approvals with first-decision concurrency protection. Managers see assigned store only.
-- Self-registration with selected store, personal/employment details; admin-only manual employee/manager creation, edit, exit and deactivation. Existing admin accounts remain protected; use the admin provisioning command rather than creating admins from the employee screen. Passwords hashed. Personal details restricted.
+- Shared manager/admin approvals with first-decision concurrency protection. Managers see assigned-store employees and their own attendance only; multiple managers may share a store. Managers’ own requests go to admin.
+- Self-registration with selected store, personal/employment details; admin-only manual employee/manager creation, edit, exit and deactivation. Existing admin accounts remain protected; use the admin provisioning command rather than creating admins from the employee screen. Joining and leaving dates validated; passwords hashed; role-scoped reset and forced 24-hour temporary-password recovery included. Personal details restricted.
 - Three native Excel reports (consolidated detail, payroll attendance summary, store detail); legacy CSV endpoint retained. Exports have filters, bounded rows, no selfie/GPS coordinates, no salary calculations. The report projection uses calendar rules.
 
 ## Test and verify
@@ -55,8 +57,26 @@ For client validation, sign in as admin, set the common shift end and active sto
 ## Production release gates
 
 1. Review and confirm the actual normal shift end and the 150 m / 160 m GPS policy. Exact cutoff execution requires reliable running hosting; a sleeping Render process catches up after restart, not while asleep.
-2. Back up production data and test migration on a copy. Configure a common shift before new attendance/approvals. Enter verified joining/leaving dates and payroll types for legacy accounts; do not fabricate them. Unknown employment periods are not projected as week-offs. Reports use current assigned-store/payroll metadata where historical transfer/payroll snapshots do not exist.
+2. Back up production data and test migration on a copy. Configure a common shift before new attendance/approvals. Enter verified joining/leaving dates and payroll types for legacy accounts; do not fabricate them. Unknown employment periods are not projected as Leave. Reports use current assigned-store/payroll metadata where historical transfer/payroll snapshots do not exist.
 3. Preserve former employees and historical attendance, ensure real role restrictions and mobile layout work, verify all exports in Excel, test camera/GPS and load/concurrency (500 employees), and review privacy, retention and weekly-rest compliance.
 4. Use unique production JWT secret, HTTPS, DEMO_SEED=false, protected MongoDB credentials, backups and monitoring. Do not deploy demo accounts or sample stores. Do not merge/deploy until tests and client acceptance are complete.
 
-This branch is a release candidate, not a production certification. No changes to production main or its deployments are required to test it.
+This package is a release candidate, not a production certification. No changes to production main or its deployments are required to test it.
+
+## Password management
+
+- All roles: **My profile → Change password**. Enter old password, new password and confirmation. New passwords must be at least 12 characters in the UI/production and at most 72 UTF-8 bytes.
+- Forgotten employee password: authorized store manager or admin goes to **Employees → Reset password**, verifies the employee identity and shares the one-time displayed temporary password privately. Managers cannot reset other managers; admin can reset managers.
+- The employee signs in with that temporary password. The app opens only the **Change password** form. Enter the temporary password in **Old password**, then choose/confirm the new password. The original password and earlier sessions were revoked on reset; the temporary password stops working after the change or 24 hours. Expired temporary passwords require a fresh reset.
+- If an active admin forgets their password, the trusted database operator can use the root command `npm run recover:admin`. In a private environment set RECOVER_ADMIN_ID, RECOVER_ADMIN_PASSWORD (12+ characters), and CONFIRM_ADMIN_RECOVERY=YES before running the command. Do not share passwords or store them in source/.env.example; clear these private environment variables immediately afterward. The command changes only an existing active admin and revokes their sessions.
+
+## PWA (final step)
+
+The development server intentionally does not register the service worker. To test the built PWA locally, stop the dev server and run:
+
+```powershell
+npm run build
+npm start
+```
+
+Open http://localhost:4000 in Chrome/Edge on your laptop. The browser may show an install option in the address bar or app. On production HTTPS Android browsers use Install app/Add to Home screen; on iOS Safari use Share → Add to Home Screen. Mobile GPS and camera require a secure origin; a local IP HTTP URL is not a substitute for production HTTPS. The worker caches only a generic offline fallback, not attendance or personal data. An internet connection is required for all app operations.

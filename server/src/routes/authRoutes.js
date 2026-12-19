@@ -4,7 +4,8 @@
  */
 
 import { Store } from '../models.js';
-import { auth } from '../security.js';
+import { authForPassword } from '../security.js';
+import { changePassword } from '../controllers/passwordController.js';
 import { authLimit } from '../middleware/authRateLimit.js';
 import { register, login, getCurrentUser } from '../controllers/authController.js';
 
@@ -15,5 +16,6 @@ export function registerAuthRoutes(route) {
     res.json(await Store.find({ active: true }).select('name code').sort('name')));
   route('post', '/auth/register', authLimit, register);
   route('post', '/auth/login', authLimit, login);
-  route('get', '/me', auth, getCurrentUser);
+  route('get', '/me', authForPassword, getCurrentUser);
+  route('post', '/auth/change-password', authForPassword, authLimit, changePassword);
 }

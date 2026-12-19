@@ -8,7 +8,8 @@
     "seed": "node --env-file=.env src/seed.js",
     "test": "node --test test/*.test.js",
     "test:integration": "node --test integration/*.test.js",
-    "bootstrap:admin": "node --env-file=.env src/scripts/bootstrapAdmin.js"
+    "bootstrap:admin": "node --env-file=.env src/scripts/bootstrapAdmin.js",
+    "recover:admin": "node --env-file=.env src/scripts/recoverAdmin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -17,7 +18,7 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.0",
-    "sharp": "^0.34.3"
+    "mongoose": "^9.13.6",
+    "sharp": "^0.35.6"
   }
 }

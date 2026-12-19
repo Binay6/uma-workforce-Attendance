@@ -25,11 +25,11 @@ export function demoHistoryPlan(now = new Date()) {
       const status = holiday
         ? 'holiday'
         : weekday === 0
-          ? 'week-off'
+          ? 'automatic-leave'
           : date === 10 || date === 11
             ? 'leave'
             : date === 18 || date === 24
-              ? 'missing'
+              ? 'automatic-leave'
               : date === 20
                 ? 'half-day'
                 : date === 8

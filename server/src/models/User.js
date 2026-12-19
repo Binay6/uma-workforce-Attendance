@@ -13,6 +13,9 @@ const userSchema = new mongoose.Schema(
     name: { type: String, required: true },
     // Never include the password hash in ordinary queries or user API responses.
     passwordHash: { type: String, required: true, select: false },
+    credentialVersion: { type: Number, default: 0 },
+    mustChangePassword: { type: Boolean, default: false },
+    temporaryPasswordExpiresAt: Date,
     role: { type: String, enum: ['admin', 'manager', 'employee'], default: 'employee' },
     status: { type: String, enum: ['pending', 'active', 'disabled'], default: 'pending' },
     store: { type: ObjectId, ref: 'Store' },
@@ -20,7 +23,7 @@ const userSchema = new mongoose.Schema(
     // null inherits the shift default; zero is a valid employee-specific override.
     maxBreaks: { type: Number, min: 0, max: 20, default: null },
     // Kept for legacy compatibility until all schedule consumers are migrated.
-    weekOffs: { type: [Number], default: [0] },
+    weekOffs: { type: [Number], default: [] },
     gender: String,
     birthDate: String,
     mobile: String,

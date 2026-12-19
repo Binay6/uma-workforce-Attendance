@@ -6,6 +6,10 @@
 import { roles } from '../security.js';
 
 /** Centralized role guards: routers declare which roles may enter each endpoint. */
-export const admin = roles('admin'),
+// export const admin = roles('admin'),
+//   staff = roles('admin', 'manager'),
+//   employee = roles('employee');
+  export const admin = roles('admin'),
   staff = roles('admin', 'manager'),
-  employee = roles('employee');
+  employee = roles('employee'),
+  attendanceUser = roles('employee', 'manager');

@@ -56,7 +56,11 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
       subtitle="Filter by date; managers can classify attendance manually."
       action={
         me.role !== 'employee' && (
-          <button className="secondary" disabled={a.busy || (me.role === 'admin' && reportType === 'store' && !reportStore)} onClick={() => a.run(download)}>
+          <button
+            className="secondary"
+            disabled={a.busy || (me.role === 'admin' && reportType === 'store' && !reportStore)}
+            onClick={() => a.run(download)}
+          >
             Export Excel
           </button>
         )
@@ -93,21 +97,48 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           Refresh
         </button>
       </div>
-      {me.role !== 'employee' && <div className="formrow">
-        <label>Report type<select value={reportType} onChange={e => setReportType(e.target.value)}>
-          <option value="consolidated">Consolidated detailed attendance</option>
-          <option value="payroll">Payroll attendance summary</option>
-          <option value="store">Store-wise detailed attendance</option>
-        </select></label>
-        {me.role === 'admin' && <label>Assigned store<select value={reportStore} onChange={e => setReportStore(e.target.value)}>
-          <option value="">All stores</option>
-          {reportStores.data.map(s => <option key={s._id} value={s._id}>{s.name}{s.active ? '' : ' (inactive)'}</option>)}
-        </select></label>}
-        <label>Payroll type<select value={payrollType} onChange={e => setPayrollType(e.target.value)}>
-          <option value="">All payroll types</option><option value="payroll">Payroll</option><option value="non-payroll">Non-payroll</option>
-        </select></label>
-      </div>}
-      <Notice message={a.message || ((r.error || reportStores.error) ? { error: true, text: r.error || reportStores.error } : null)} />
+      {me.role !== 'employee' && (
+        <div className="formrow">
+          <label>
+            Report type
+            <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+              <option value="consolidated">Consolidated detailed attendance</option>
+              <option value="payroll">Payroll attendance summary</option>
+              <option value="store">Store-wise detailed attendance</option>
+            </select>
+          </label>
+          {me.role === 'admin' && (
+            <label>
+              Assigned store
+              <select value={reportStore} onChange={(e) => setReportStore(e.target.value)}>
+                <option value="">All stores</option>
+                {reportStores.data.map((s) => (
+                  <option key={s._id} value={s._id}>
+                    {s.name}
+                    {s.active ? '' : ' (inactive)'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Payroll type
+            <select value={payrollType} onChange={(e) => setPayrollType(e.target.value)}>
+              <option value="">All payroll types</option>
+              <option value="payroll">Payroll</option>
+              <option value="non-payroll">Non-payroll</option>
+            </select>
+          </label>
+        </div>
+      )}
+      <Notice
+        message={
+          a.message ||
+          (r.error || reportStores.error
+            ? { error: true, text: r.error || reportStores.error }
+            : null)
+        }
+      />
       <Table
         headers={[
           'Date',
@@ -125,10 +156,21 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
           time(x.checkIn),
           time(x.checkOut),
           `${x.inStoreSnapshot?.name || x.inStore?.name || '—'} → ${x.outStoreSnapshot?.name || x.outStore?.name || '—'}`,
-          <div>{x.breaks.length} break(s){x.breaks.map((b,i) => <small key={i} className="muted"> · {time(b.start)} → {b.end ? time(b.end) : 'Open'}{b.autoClosed ? ' (Auto)' : ''}</small>)}</div>,
           <div>
-            <Badge>{x.classification === 'absent' ? 'week-off' : x.classification}</Badge>
-            {x.checkoutType === 'automatic' && <small className="muted"> · Auto checkout / review</small>}
+            {x.breaks.length} break(s)
+            {x.breaks.map((b, i) => (
+              <small key={i} className="muted">
+                {' '}
+                · {time(b.start)} → {b.end ? time(b.end) : 'Open'}
+                {b.autoClosed ? ' (Auto)' : ''}
+              </small>
+            ))}
+          </div>,
+          <div>
+            <Badge>{x.classification === 'absent' ? 'leave' : x.classification}</Badge>
+            {x.checkoutType === 'automatic' && (
+              <small className="muted"> · Auto checkout / review</small>
+            )}
             {x.source === 'manual' && <small className="muted"> · Manual</small>}
           </div>,
           ...(me.role !== 'employee'
@@ -150,7 +192,8 @@ export function AttendancePage({ call, me, token, onAttendanceChanged }) {
                   >
                     Selfie
                   </button>
-                  {me.role !== 'employee' && (
+                  {(me.role === 'admin' ||
+                    (me.role === 'manager' && String(x.employee?._id) !== String(me._id))) && (
                     <button className="small" onClick={() => setSelected(x)}>
                       Classify / correct
                     </button>

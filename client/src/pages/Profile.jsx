@@ -6,7 +6,7 @@
 import React from 'react';
 import { Panel } from '../components/ui.jsx';
 
-/** Show the assigned store, shift, week-offs, and effective break allowance. */
+/** Show the assigned store, shift and effective break allowance. */
 export function Profile({ me }) {
   return (
     <Panel title="My profile">
@@ -21,8 +21,6 @@ export function Profile({ me }) {
         </dd>
         <dt>Break limit</dt>
         <dd>{me.maxBreaks ?? me.shift?.maxBreaks ?? '—'}</dd>
-        <dt>Week-offs</dt>
-        <dd>Flexible — eligible non-working days are determined from attendance.</dd>
         <dt>Designation</dt><dd>{me.designation || '—'}</dd>
         <dt>Payroll type</dt><dd>{me.payrollType || '—'}</dd>
         <dt>Joining date</dt><dd>{me.joiningDate || '—'}</dd>

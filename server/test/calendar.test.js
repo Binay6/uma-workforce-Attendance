@@ -35,7 +35,7 @@ test('shift end uses IST and overnight shift ends on next day', () => {
     '2026-12-06T00:30:00.000Z',
   );
 });
-test('no premature absence for today or overnight work; missing is not final absent', () => {
+test('no automatic leave before daily cutoff, no overnight exception', () => {
   assert.equal(
     find(calendar({ now: new Date('2026-12-05T12:00:00+05:30') }), '2026-12-05').status,
     'pending',
@@ -49,11 +49,11 @@ test('no premature absence for today or overnight work; missing is not final abs
       }),
       '2026-12-05',
     ).status,
-    'week-off',
+    'leave',
   );
   assert.equal(find(calendar(), '2026-12-07').status, 'future');
 });
-test('approved requests, holidays and recurring week-off are classified without creating attendance', () => {
+test('approved and legacy leave, holidays and missed days without creating attendance', () => {
   const rows = calendar({
     requests: [
       { kind: 'leave', status: 'approved', from: '2026-11-30', to: '2026-12-01' },
@@ -63,8 +63,8 @@ test('approved requests, holidays and recurring week-off are classified without 
     holidays: [{ day: '2026-12-04', name: 'Holiday' }],
   });
   assert.equal(find(rows, '2026-12-01').status, 'leave');
-  assert.equal(find(rows, '2026-12-02').status, 'week-off');
-  assert.equal(find(rows, '2026-12-03').status, 'week-off');
+  assert.equal(find(rows, '2026-12-02').status, 'leave');
+  assert.equal(find(rows, '2026-12-03').status, 'leave');
   assert.equal(find(rows, '2026-12-04').status, 'holiday');
   assert.equal(find(rows, '2026-12-06').status, 'future');
 });
@@ -88,7 +88,7 @@ test('actual attendance wins over holidays; details include net work time and no
   assert.equal(day.attendance.workedMinutes, 270);
   assert.equal('selfie' in day.attendance, false);
 });
-test('unknown employment dates or dates before joining are not marked week-off', () => {
+test('unknown employment dates or dates before joining are not marked leave', () => {
   assert.equal(
     find(calendar({ employee: { ...employee, shift: null } }), '2026-12-05').status,
     'pending',
@@ -120,12 +120,42 @@ test('demo history covers past two months and current month without today or fut
   assert.equal(plan.first, '2026-10-01');
   assert.equal(plan.days.at(-1).day, '2026-12-04');
   assert.equal(new Set(plan.days.map((row) => row.day)).size, plan.days.length);
-  for (const status of ['present', 'late', 'half-day', 'leave', 'week-off', 'holiday', 'missing'])
+  for (const status of ['present', 'late', 'half-day', 'leave', 'automatic-leave', 'holiday'])
     assert.ok(plan.days.some((row) => row.status === status));
   assert.equal(demoHistoryPlan(new Date('2027-01-01T01:00:00+05:30')).first, '2026-11-01');
   assert.deepEqual(demoHistoryPlan(now), plan);
 });
 
-test('unknown joining date never creates guessed historical week-offs', () => {
+test('unknown joining date never creates guessed historical leave', () => {
   assert.equal(find(calendar({ employee: { ...employee, joiningDate: undefined } }), '2026-12-03').status, 'unknown');
+});
+
+test('approved half-day without attendance has no invented timestamps and counts once', () => {
+  const rows = calendar({ requests: [{ kind:'half-day', status:'approved', from:'2026-12-03', to:'2026-12-03' }] });
+  const day = find(rows, '2026-12-03');
+  assert.equal(day.status, 'half-day');
+  assert.equal(day.attendance, null);
+  assert.equal(day.late, false);
+});
+test('holiday beats approved or legacy leave when no attendance exists; future leave is visible', () => {
+  const rows = calendar({ requests: [
+    { kind:'leave', status:'approved', from:'2026-12-03', to:'2026-12-09' },
+    { kind:'week-off', status:'approved', from:'2026-12-01', to:'2026-12-01' }
+  ], holidays:[{ day:'2026-12-04', name:'Holiday' },{ day:'2026-12-08', name:'Future holiday' }] });
+  assert.equal(find(rows,'2026-12-01').status,'leave');
+  assert.equal(find(rows,'2026-12-04').status,'holiday');
+  assert.equal(find(rows,'2026-12-07').status,'leave');
+  assert.equal(find(rows,'2026-12-08').status,'holiday');
+});
+test('employment boundaries are inclusive for disabled staff, unknown dates do not become leave', () => {
+  const rows = calendar({ employee: { ...employee, status:'disabled', joiningDate:'2026-12-02', leavingDate:'2026-12-04' } });
+  assert.equal(find(rows,'2026-12-01').status,'unknown');
+  assert.equal(find(rows,'2026-12-02').status,'leave');
+  assert.equal(find(rows,'2026-12-04').status,'leave');
+  assert.equal(find(rows,'2026-12-05').status,'unknown');
+});
+test('legacy absence or manually classified leave does not count lateness', () => {
+  const rows = calendar({ attendance: [{ day:'2026-12-04', classification:'absent', lateArrival:true, breaks:[] }] });
+  assert.equal(find(rows,'2026-12-04').status,'leave');
+  assert.equal(find(rows,'2026-12-04').late,false);
 });

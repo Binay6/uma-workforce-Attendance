@@ -1,22 +1,19 @@
-# Uma Workforce MERN v1.2 — release candidate
+# Uma Workforce v1.3.1 — Final PWA release candidate
 
-## Baseline and changes
+This release is based on the exact v1.3.0 project ZIP supplied on 17 December 2026, not on a separate GitHub branch. The original archive was not modified.
 
-- Extends the actual uploaded v1.1 refactored archive, not v1.0. Existing route definitions, attendance model, geofence, selfie compression, camera capture and tracking logic were preserved; comments were added around these areas.
-- Responsive shell, navigation, forms, calendar, image previews and shared tables. On small screens, tables become labelled cards; larger screens retain the desktop table.
-- Monthly attendance calendar with the current month by default, quarter/month selectors, previous/next month navigation, per-day details and separate month/quarter totals through today (IST). One authorized request fetches at most 92 days. Existing register, CSV and editing flows remain available.
-- Calendar status is a read-only projection: real attendance wins, then approved leave, holidays, week-offs and expected shift times. Missing check-in is red but labelled distinctly from manager-confirmed absence. Overnight shifts are not prematurely marked missing.
-- Add a company-wide Holiday collection and admin holiday configuration. This does not rewrite existing records. Use existing assigned-store authorization for calendar reads.
-- Development seed adds HIST001, a separate historical demo account with past closed manual attendance, approved leave and sample holidays. Seed only on a disposable database. No fake selfie/GPS evidence. Default example database is now `uma_workforce_v12_demo` to avoid overwriting the working v1.1 database. New production guard includes HIST001's demo password.
-- FILE GUIDE explanations in all 80 JS/JSX files; extra business-logic comments, code map and tests. Prettier configuration retained; full formatting run still requires dependency installation.
+## Final agreed policies
+- Same-store managers share employee visibility and approval authority with admin. Multiple managers may belong to one store. First valid decision wins. Managers' personal requests are admin-only; managers cannot review/correct their own records.
+- Managers retain personal attendance (GPS + check-in selfie, two breaks, checkout, calendar and personal requests). Checkout and break-end require an authorized active store.
+- 10:00 IST common shift start, strictly after 10:10:00 is late. Normal shift end must be configured by the admin. All daily attendance ends by 23:59 IST; restart catch-up closes overdue records.
+- 150 m geofence; reject reported device accuracy above 160 m. Location alone cannot prove a person's identity or prevent device spoofing.
+- No visible Week-off or Absent category: eligible missed completed days are Leave. Legacy week-off/absence records are kept and displayed as Leave; no automatic records are created for dates before joining, after leaving or unknown employment periods. Company holidays are not leave. Actual attendance evidence is retained.
+- Half-day is approval/manual classification, not an automatic duration rule. Approved half-day without attendance appears as Half-day with no invented check-in/out.
+- Month and quarter controls retained for all roles, calendar above summary on mobile; future approved leave counts in the same Leave counter, but future holidays do not count.
+- Joining date is required for new/active employment and leaving date for deactivation; last day inclusive. The account is disabled, not deleted. Existing attendance, requests and audit trail remain. Open attendance must be resolved before disabling/change of store or role.
+- Three native Excel reports retain original filtering and share calendar rules. Leave replaces week-off in totals. Reports end today or before, so future approved leave may not be in a report's selected range.
+- Authenticated users can change password with the current password. Same-store managers and admins may reset employees; admin alone resets managers. Temporary password works for 24 hours and is entered in Old password after the forced recovery login. Old credentials immediately stop working; changing the password or resetting it revokes other sessions. Recovery is not available for disabled accounts; active admin recovery uses the private operator CLI.
+- Installable PWA, secure-origin browser support. No offline attendance or sensitive data caching: the service worker stores only a generic offline page.
 
-## Verification
-
-- 32/32 unit tests passed (26 backend, 6 frontend). All 80 JS/JSX files parsed, static relative imports checked, all JS files passed `node --check`. 58 of 69 existing JS/JSX files have identical printed syntax trees with comments excluded; 11 contain intentional modifications. All original route modules have identical printed syntax trees.
-- Static Chromium layout fixture using the actual CSS passed page/calendar overflow checks at 320, 360, 390, 768, 1024 and 1440 px. This is not a complete React UI or physical device test.
-- Added an opt-in live API test covering monthly/quarterly calendars, access controls, actual check-in with generated test JPEG, duplicate rejection, break and cross-store checkout. Not executed here: dependency installation blocked by npm registry DNS `EAI_AGAIN`, no local MongoDB. Vite build and Prettier were unavailable. No generated lockfile, full runtime verification, physical Android camera/GPS, production data migration or 500-employee load test performed.
-- See `test-results.txt`, `DEMO-CHECKLIST.md` and `docs/CODE-GUIDE.md`. This is a production-oriented release candidate, not a guarantee of error-free software or production certification.
-
-## Decisions requiring client review
-
-Calendar quarter (90–92 days) rather than fixed 90-day deletion. Keep text attendance history until an approved retention policy is defined; retain existing 45-day selfie cleanup. Holidays are company-wide; historical no-check-in estimates use the current assigned shift/week-offs, not historical schedule snapshots. Final classification remains manager-controlled. Seed holidays are samples only. Verify these decisions with the client.
+## Upgrade details
+This is an additive schema update; existing user and attendance documents are retained. All pre-upgrade JWTs require a new sign-in because session credential versions are now checked. No mandatory individual manager-assignment migration. No automatic creation or removal of stores/users. Back up data and test with a database copy before any live deployment. See README and FINAL_VALIDATION.md.

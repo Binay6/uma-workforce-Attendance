@@ -12,6 +12,8 @@ import { EmployeeHome } from './pages/EmployeeHome.jsx';
 import { Employees } from './pages/Employees.jsx';
 import { Locations } from './pages/Locations.jsx';
 import { Login } from './pages/Login.jsx';
+import { InstallApp } from './components/InstallApp.jsx';
+import { ChangePassword } from './components/ChangePassword.jsx';
 import { Profile } from './pages/Profile.jsx';
 import { Requests } from './pages/Requests.jsx';
 import { Schedule } from './pages/Schedule.jsx';
@@ -46,8 +48,10 @@ export function App() {
   // Memoizing the API wrapper keeps dependent hooks from refetching on every render.
   const call = useCallback((path, options) => api(path, options, token), [token]);
   const employee = me?.role === 'employee';
+  const attendanceUser = ['employee', 'manager'].includes(me?.role);
   // Only employees have personal active attendance; a null path disables this request for staff.
-  const current = useLoad(call, token && employee ? '/attendance/current' : null);
+  //const current = useLoad(call, token && employee ? '/attendance/current' : null);
+  const current = useLoad(call, token && attendanceUser ? '/attendance/current' : null);
 
   useEffect(() => {
     if (!token) return;
@@ -83,7 +87,7 @@ export function App() {
   }, [token, call]);
 
   useEffect(() => {
-    if (!employee || !token) return;
+    if (!attendanceUser || !token) return;
     const refresh = () => {
       if (document.visibilityState === 'visible') current.reload();
     };
@@ -93,7 +97,7 @@ export function App() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [employee, token, current.reload]);
+  }, [attendanceUser, token, current.reload]);
 
   function login(nextToken) {
     sessionStorage.setItem('uma-token', nextToken);
@@ -133,6 +137,12 @@ export function App() {
       </div>
     );
 
+  const passwordChanged = () => { logout(); setErr('Password changed. Sign in with your new password.'); };
+  if (me.mustChangePassword) return <main className="recovery-screen">
+    <ChangePassword call={call} recovery onChanged={passwordChanged} />
+    <button className="secondary" onClick={logout}>Sign out</button>
+  </main>;
+
   // Navigation improves usability, but the backend still authorizes each request independently.
   const tabs = employee
     ? ['Overview', 'Attendance', 'Requests', 'Schedule', 'My profile']
@@ -141,6 +151,8 @@ export function App() {
         'Attendance',
         'Requests',
         'Employees',
+        ...(me.role === 'manager' ? ['Schedule'] : []),
+        'My profile',
         ...(me.role === 'admin' ? ['Stores', 'Shifts', 'Holidays'] : []),
         ...(me.capabilities?.monitorLocations ? ['Live location'] : []),
       ];
@@ -201,19 +213,20 @@ export function App() {
             {err}
           </div>
         )}
-        {employee && (
+        {attendanceUser && (
           <Tracking
             call={call}
             shift={me.shift}
             attendance={!current.error ? current.data : null}
           />
         )}
-        {activePage === 'Overview' &&
-          (employee ? (
-            <EmployeeHome call={call} me={me} current={current} />
-          ) : (
-            <StaffHome call={call} me={me} setPage={setPage} />
-          ))}
+        {activePage === 'Overview' && (
+          <>
+            {attendanceUser && <EmployeeHome call={call} me={me} current={current} />}
+
+            {!employee && <StaffHome call={call} me={me} setPage={setPage} />}
+          </>
+        )}
         {activePage === 'Attendance' && (
           <>
             <AttendanceCalendar call={call} me={me} revision={calendarRevision} />
@@ -232,7 +245,8 @@ export function App() {
         {activePage === 'Shifts' && <Shifts call={call} />}
         {activePage === 'Live location' && <Locations call={call} />}
         {activePage === 'Schedule' && <Schedule call={call} me={me} />}
-        {activePage === 'My profile' && <Profile me={me} />}
+        {activePage === 'My profile' && <><Profile me={me} /><ChangePassword call={call} onChanged={passwordChanged} /></>}
+        <InstallApp />
         <footer>Uma Workforce · All times shown in IST</footer>
       </main>
     </div>

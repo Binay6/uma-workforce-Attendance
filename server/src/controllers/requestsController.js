@@ -16,7 +16,7 @@ export const listRequests = async (req, res) =>
       .populate('employee', 'employeeId name')
       .populate('reviewedBy', 'name')
       .sort('-createdAt')
-      .limit(1000),
+      .limit(1000).lean().then(rows => rows.map(r => ({ ...r, kind: r.kind === 'week-off' ? 'leave' : r.kind }))),
   );
 
 /** Validate request dates, type and reason; correction requests cover one attendance date. */
@@ -25,13 +25,16 @@ export const createRequest = async (req, res) => {
     reason = trim(req.body.reason, 500);
 
   if (
-    !['leave', 'correction', 'week-off', 'half-day'].includes(kind) ||
+    !['leave', 'correction', 'half-day'].includes(kind) ||
     !validDate(from) ||
     !validDate(to) ||
     from > to ||
     !reason
   )
     fail(400, 'Choose a valid request type, dates and reason.');
+
+  if ((req.user.joiningDate && from < req.user.joiningDate) || (req.user.leavingDate && to > req.user.leavingDate))
+    fail(400, 'Request dates must be within employment.');
 
   if ((Date.parse(to) - Date.parse(from)) / DAY_MS > 366) fail(400, 'Date range too long.');
 
@@ -43,7 +46,7 @@ export const createRequest = async (req, res) => {
   if (
     await Request.exists({
       employee: req.user._id,
-      kind,
+      kind: kind === 'leave' ? { $in: ['leave', 'week-off'] } : kind,
       status: { $in: ['pending', 'approved'] },
       from: { $lte: to },
       to: { $gte: from },

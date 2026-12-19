@@ -748,10 +748,6 @@ footer {
   color: #814b09;
 }
 
-.calendar-week-off {
-  background: #e2e8f0;
-  color: #374151;
-}
 
 .calendar-pending,
 .calendar-future,
@@ -1012,3 +1008,5 @@ video {
 .calendar-times { display:flex; flex-direction:column; gap:2px; font-variant-numeric:tabular-nums; }
 .calendar-times span {font-size:11px;}
 @media(max-width:780px){.calendar-day{min-height:82px;justify-content:flex-start;gap:3px}.calendar-times span{font-size:9px;line-height:1.15}}
+
+.recovery-screen { width: min(100%, 540px); margin: 5vh auto; padding: 16px; }

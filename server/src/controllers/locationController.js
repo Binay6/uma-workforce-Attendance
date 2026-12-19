@@ -29,7 +29,8 @@ export const updateLocation = async (req, res) => {
   await User.updateOne(
     {
       _id: req.user._id,
-      role: 'employee',
+      //role: 'employee',
+      role: { $in: ['employee', 'manager'] },
       status: 'active',
       shift: req.user.shift,
       $and: [
@@ -60,7 +61,8 @@ export const listLocations = async (req, res) => {
   const assigned = filter.employee ? { _id: filter.employee } : {};
   const users = await User.find({
     ...assigned,
-    role: 'employee',
+    //role: 'employee',
+    role: { $in: ['employee', 'manager'] },
     status: 'active',
     'location.at': { $gte: new Date(+now - LOCATION_FRESH_MS) },
   })
