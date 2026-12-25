@@ -1,0 +1,137 @@
+UMA WORKFORCE v1.3.2 — Validation on 2026-12-21
+Baseline: 02114bda42fda8a6b7c9ca8ce7611ee693f6a839; original 51 tests and build passed.
+Updated: 70 tests passed (61 server, 9 client); no failures.
+Real MongoDB could not start in this execution environment; actual Mongo integration and device testing remain pending.
+
+=== npm test ===
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> uma-workforce-mern@1.3.2 test
+> npm run test -w server && npm run test -w client
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node --test test/*.test.js
+
+✔ month validation and leap-year day counts (3.095913ms)
+✔ shift end uses IST and overnight shift ends on next day (0.441904ms)
+✔ no automatic absence before daily cutoff, no overnight exception (34.467308ms)
+✔ approved and legacy leave, holidays and missed days without creating attendance (0.607429ms)
+✔ actual attendance wins over holidays; details include net work time and no selfie (1.058286ms)
+✔ unknown employment dates or dates before joining are not marked leave (0.734828ms)
+✔ calendar quarter is complete including leap years and 92-day Q4 (1.072929ms)
+✔ demo history covers past two months and current month without today or future records (8.512784ms)
+✔ unknown joining date never creates guessed historical leave (0.782439ms)
+✔ approved half-day without attendance has no invented timestamps and counts once (0.818772ms)
+✔ holiday beats approved or legacy leave when no attendance exists; future leave is visible (0.383618ms)
+✔ employment boundaries are inclusive for disabled staff, unknown dates do not become leave (0.374044ms)
+✔ legacy absence or manually classified leave does not count lateness (0.456325ms)
+✔ published holidays remain visible before joining, without joining date, and in future (1.706286ms)
+✔ cutoff is inclusive, Sunday is not a fixed weekly off, and month-end has no pending eligible days (1.637495ms)
+✔ rejected leave does not excuse absence; historically classified leave is preserved (0.770131ms)
+✔ HTTP calendar, leave rejection, permissions and exported payroll workbook (112.590439ms)
+✔ single-date holiday cannot count as leave; working day can (2.088472ms)
+✔ inclusive cross-year and multi-day ranges exclude unique holiday dates (0.299724ms)
+✔ store manager and admin recovery permissions, including multiple managers (1.641119ms)
+✔ temporary password expiry exact boundary and version defaults (2.703262ms)
+✔ employment start and exit dates validated; rejected registrations are distinct (2.22181ms)
+✔ timestamps reject normalized dates and missing timezones (2.4182ms)
+✔ correction cannot overlap breaks or place them outside attendance (0.495764ms)
+✔ checkout cannot leave an open break or be in the future (0.271672ms)
+✔ geofence uses raw distance and excludes disabled stores (19.102681ms)
+✔ manager monitoring is explicitly opt-in, never employee-accessible (0.464448ms)
+✔ production rejects demo configuration (4.31648ms)
+✔ GPS accuracy limit is 160 metres, independent of the geofence (0.335436ms)
+✔ manual corrections cannot create overnight or post-cutoff records (34.147976ms)
+✔ corrected check-in derives late status while half-day remains independent (0.645215ms)
+✔ all three reports share employment boundaries, day counts and recorded time (5.346566ms)
+✔ unknown employment start preserves recorded attendance and approved leave (0.798031ms)
+✔ scope and date limits enforced (1.164354ms)
+✔ Excel export is a bounded native ZIP/OOXML workbook (11.99616ms)
+✔ payroll labels and mutually exclusive totals agree with details; late overlaps (2.229591ms)
+✔ holiday-only submission returns 400 before any request is created; mixed dates remain intact (4.084738ms)
+✔ employment, duplicate and obsolete week-off validation remain enforced (0.683722ms)
+✔ half-day and correction requests retain their existing one-day flow (25.456297ms)
+✔ approval rechecks newly declared holiday; rejection still allowed and history preserved (0.859993ms)
+✔ mixed range and half-day approvals work; manager scope is checked before holiday lookup (0.5945ms)
+✔ request listing recalculates non-holiday days without editing original requests (1.382597ms)
+✔ IST day changes at midnight (26.624532ms)
+✔ strict real dates (0.408675ms)
+✔ reject invalid coordinates (0.323038ms)
+✔ distance at same point (0.370969ms)
+✔ geofence inside and outside (0.811842ms)
+✔ nearest store (0.468343ms)
+✔ day shift (1.152877ms)
+✔ overnight shift (0.269619ms)
+✔ outside shift (0.598616ms)
+✔ break limit and open break (0.463186ms)
+✔ CSV injection mitigation (0.221048ms)
+✔ worked minutes subtract breaks (0.338251ms)
+✔ IST cutoff and exact grace boundary (31.954668ms)
+✔ break duration (0.267516ms)
+✔ large demo seed is blocked for production, wrong or missing DB, flags and invalid date ranges (5.306045ms)
+✔ exactly 50 employees, three managers and one admin, balanced across three stores (0.53356ms)
+✔ sample history contains all statuses for each employee and no future timestamps (73.839503ms)
+✔ morning seed never invents future clock times and today remains pending before cutoff (8.100868ms)
+✔ all 53 synthetic histories project to consistent calendars and payroll, using the existing models (453.701888ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1480.796853
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> test
+> node --test test/*.test.js
+
+✔ quarter selection and year boundary navigation (2.085102ms)
+✔ quarter and month totals include today but include approved future leave, exclude future holidays (0.340575ms)
+✔ holiday label appears independently of attendance status (0.167548ms)
+✔ install manifest references valid PNG icons and a standalone, root-scoped app (1.717618ms)
+✔ service worker caches only a generic offline page and never handles APIs or mutations (6.31175ms)
+✔ new filter invalidates an older response (1.271403ms)
+✔ rapid duplicate action is blocked until release (0.179035ms)
+✔ location clear runs after pending write even after failure (1.171254ms)
+✔ shift eligibility uses IST, handles midnight and excludes end (16.74462ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 131.801835
+
+=== npm run build ===
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> uma-workforce-mern@1.3.2 build
+> npm run build -w client
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 52 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.78 kB │ gzip:  0.43 kB
+dist/assets/index-C9XZxu26.css   10.93 kB │ gzip:  3.22 kB
+dist/assets/index-BpaL0WGY.js   200.62 kB │ gzip: 62.81 kB
+✓ built in 1.14s
+
+=== Simulated DOM smoke (mocked API) ===
+PASS production-bundle DOM smoke: employee navigation, calendar labels, colors, holiday visibility, request dates, request rejection
+PASS production-bundle DOM smoke: manager navigation, calendar labels, colors, holiday visibility, request dates, request rejection
+PASS production-bundle DOM smoke: admin navigation, calendar labels, colors, holiday visibility, request dates
+
+=== Seed plan ===
+53 histories x 51 dates = 2703 projected day statuses; 2026 attendance records and 516 approved requests in the deterministic 2026-12-21 21:30 IST fixture.
+Model validation and payroll projection passed. Real MongoDB seed persistence/repeat-run acceptance remains pending; see server/integration/workforceDemo.test.js.
